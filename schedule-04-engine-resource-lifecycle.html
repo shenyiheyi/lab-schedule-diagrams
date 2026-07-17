@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>H04 · 排产引擎与资源生命周期</title>
+  <style>
+    :root {
+      --ink: #12213a;
+      --muted: #607086;
+      --line: #dbe5ef;
+      --line-strong: #b8c8d9;
+      --paper: #ffffff;
+      --canvas: #f2f6fa;
+      --navy: #0d203c;
+      --blue: #1769e0;
+      --blue-soft: #eaf3ff;
+      --green: #087a55;
+      --green-soft: #e8f8f1;
+      --orange: #b95708;
+      --orange-soft: #fff3e8;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --purple: #6d45c5;
+      --purple-soft: #f2edff;
+      --teal: #087a83;
+      --teal-soft: #e8f8f8;
+      --shadow: 0 16px 44px rgba(29, 52, 84, .09);
+      --shadow-small: 0 8px 22px rgba(29, 52, 84, .07);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 7% 0%, rgba(8, 122, 131, .1), transparent 28%),
+        radial-gradient(circle at 96% 12%, rgba(23, 105, 224, .09), transparent 27%),
+        var(--canvas);
+      font-family: Inter, "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    a { color: inherit; }
+    button { font: inherit; }
+    code { font-family: "Cascadia Code", Consolas, monospace; }
+
+    .skip-link {
+      position: fixed;
+      z-index: 100;
+      top: 8px;
+      left: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--navy);
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus { transform: translateY(0); }
+
+    .page {
+      width: min(1540px, calc(100% - 40px));
+      margin: 24px auto 72px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 5vw, 62px);
+      border-radius: 30px;
+      color: #fff;
+      background:
+        linear-gradient(135deg, rgba(13, 32, 60, .99), rgba(11, 86, 111, .95) 54%, rgba(23, 105, 224, .9)),
+        var(--navy);
+      box-shadow: 0 28px 74px rgba(18, 42, 82, .24);
+    }
+
+    .hero::before,
+    .hero::after {
+      position: absolute;
+      content: "";
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 50%;
+    }
+
+    .hero::before {
+      width: 420px;
+      height: 420px;
+      top: -245px;
+      right: -60px;
+      box-shadow: 0 0 0 58px rgba(255, 255, 255, .035);
+    }
+
+    .hero::after {
+      width: 220px;
+      height: 220px;
+      right: 18%;
+      bottom: -185px;
+      box-shadow: 0 0 0 44px rgba(255, 255, 255, .03);
+    }
+
+    .eyebrow,
+    .badge,
+    .lane-label,
+    .step-no,
+    .rule-tag,
+    .state-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 999px;
+      font-weight: 760;
+    }
+
+    .eyebrow {
+      position: relative;
+      z-index: 1;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, .28);
+      background: rgba(255, 255, 255, .1);
+      font-size: 13px;
+      letter-spacing: .08em;
+    }
+
+    .hero h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 1120px;
+      margin: 20px 0 12px;
+      font-size: clamp(34px, 5.4vw, 66px);
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0;
+      color: rgba(255, 255, 255, .84);
+      font-size: clamp(15px, 1.8vw, 18px);
+    }
+
+    .hero-metrics {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .metric {
+      min-height: 106px;
+      padding: 17px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 17px;
+      background: rgba(255, 255, 255, .1);
+      backdrop-filter: blur(10px);
+    }
+
+    .metric strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 22px;
+      line-height: 1.25;
+    }
+
+    .metric span {
+      color: rgba(255, 255, 255, .72);
+      font-size: 13px;
+    }
+
+    .sticky-nav {
+      position: sticky;
+      z-index: 30;
+      top: 10px;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      overflow-x: auto;
+      margin: 18px 0 32px;
+      padding: 10px;
+      border: 1px solid rgba(220, 229, 240, .92);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .9);
+      box-shadow: var(--shadow-small);
+      backdrop-filter: blur(14px);
+    }
+
+    .sticky-nav a {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: #45566d;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .sticky-nav a:hover,
+    .sticky-nav a:focus-visible {
+      color: var(--teal);
+      background: var(--teal-soft);
+      outline: none;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+      padding-left: 12px;
+      border-left: 1px solid var(--line);
+    }
+
+    .filter-button {
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #52647a;
+      background: #fff;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 780;
+      transition: .18s ease;
+    }
+
+    .filter-button:hover,
+    .filter-button:focus-visible {
+      border-color: var(--blue);
+      color: var(--blue);
+      outline: none;
+    }
+
+    .filter-button[aria-pressed="true"] {
+      border-color: var(--navy);
+      color: #fff;
+      background: var(--navy);
+    }
+
+    section {
+      margin-top: 38px;
+      scroll-margin-top: 100px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: clamp(25px, 3vw, 38px);
+      line-height: 1.2;
+      letter-spacing: -.025em;
+    }
+
+    .section-head p {
+      max-width: 760px;
+      margin: 0;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .scope-grid {
+      display: grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap: 16px;
+    }
+
+    .boundary-card {
+      padding: 26px;
+    }
+
+    .boundary-card h3,
+    .decision-card h3,
+    .lane h3,
+    .rule-card h3,
+    .deviation-card h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      line-height: 1.3;
+    }
+
+    .boundary-card p,
+    .decision-card p,
+    .lane p,
+    .rule-card p,
+    .deviation-card p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .boundary-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.35fr) auto minmax(0, 1fr);
+      gap: 10px;
+      align-items: stretch;
+      margin-top: 20px;
+    }
+
+    .boundary-node {
+      display: grid;
+      align-content: center;
+      min-height: 112px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #f9fbfd;
+    }
+
+    .boundary-node strong { font-size: 15px; }
+    .boundary-node span { margin-top: 4px; color: var(--muted); font-size: 12px; }
+
+    .boundary-node.engine {
+      border-color: #8fcbd0;
+      background: var(--teal-soft);
+    }
+
+    .flow-arrow {
+      align-self: center;
+      color: var(--teal);
+      font-size: 22px;
+      font-weight: 800;
+    }
+
+    .guard-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .guard {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 11px;
+      align-items: start;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fbfcfe;
+    }
+
+    .guard b {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 10px;
+      color: var(--teal);
+      background: var(--teal-soft);
+    }
+
+    .guard strong { display: block; font-size: 14px; }
+    .guard span { color: var(--muted); font-size: 12px; }
+
+    .flow-shell { padding: 22px; }
+
+    .phase-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .phase {
+      position: relative;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: #fbfcfe;
+    }
+
+    .phase::after {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      right: -19px;
+      width: 25px;
+      color: var(--blue);
+      content: "→";
+      text-align: center;
+      font-size: 24px;
+      font-weight: 800;
+      transform: translateY(-50%);
+    }
+
+    .phase:last-child::after { display: none; }
+
+    .phase-head {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 13px;
+    }
+
+    .step-no {
+      justify-content: center;
+      min-width: 30px;
+      height: 30px;
+      color: #fff;
+      background: var(--blue);
+      font-size: 12px;
+    }
+
+    .phase h3 { margin: 0; font-size: 17px; }
+
+    .flow-steps {
+      display: grid;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .flow-steps li {
+      position: relative;
+      padding: 10px 11px 10px 30px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+      font-size: 13px;
+    }
+
+    .flow-steps li::before {
+      position: absolute;
+      top: 13px;
+      left: 11px;
+      width: 8px;
+      height: 8px;
+      border: 2px solid #fff;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 0 1px var(--blue);
+      content: "";
+    }
+
+    .loop-band {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      margin-top: 14px;
+      padding: 13px 16px;
+      border: 1px dashed #82b9bf;
+      border-radius: 14px;
+      color: #075e65;
+      background: var(--teal-soft);
+      font-size: 13px;
+      font-weight: 730;
+    }
+
+    .loop-band .loop-arrow { font-size: 22px; }
+
+    .decision-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .decision-card {
+      overflow: hidden;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .decision-card.transfer { border-top: 5px solid var(--blue); }
+    .decision-card.process { border-top: 5px solid var(--purple); }
+
+    .decision-paths {
+      display: grid;
+      gap: 9px;
+      margin-top: 16px;
+    }
+
+    .decision-row {
+      display: grid;
+      grid-template-columns: minmax(170px, .9fr) minmax(0, 1.1fr);
+      gap: 8px;
+      align-items: center;
+      min-height: 52px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fbfcfe;
+      font-size: 13px;
+    }
+
+    .decision-row strong { color: var(--ink); }
+
+    .decision-row .result {
+      padding-left: 10px;
+      border-left: 2px solid var(--line-strong);
+      color: var(--muted);
+    }
+
+    .decision-row.wait { border-color: #f0c89f; background: var(--orange-soft); }
+    .decision-row.go { border-color: #a6d9c5; background: var(--green-soft); }
+    .decision-row.fail { border-color: #efb4ad; background: var(--red-soft); }
+
+    .force-band {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 14px;
+      align-items: center;
+      margin-top: 14px;
+      padding: 17px;
+      border: 1px solid #f0c89f;
+      border-radius: 16px;
+      background: var(--orange-soft);
+    }
+
+    .force-band strong { color: var(--orange); }
+    .force-band p { margin: 0; color: #82522d; font-size: 13px; }
+
+    .force-band .fail-fast {
+      padding: 7px 10px;
+      border-radius: 9px;
+      color: var(--red);
+      background: var(--red-soft);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .lanes {
+      display: grid;
+      gap: 16px;
+    }
+
+    .lane {
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .lane-head {
+      display: grid;
+      align-content: start;
+      padding: 24px;
+      color: #fff;
+      background: var(--navy);
+    }
+
+    .lane.dispenser .lane-head { background: linear-gradient(145deg, #174f9c, #1769e0); }
+    .lane.processing .lane-head { background: linear-gradient(145deg, #50309a, #7855ca); }
+    .lane.washer .lane-head { background: linear-gradient(145deg, #06636a, #09909a); }
+
+    .lane-label {
+      width: fit-content;
+      padding: 5px 9px;
+      border: 1px solid rgba(255, 255, 255, .25);
+      color: rgba(255, 255, 255, .82);
+      background: rgba(255, 255, 255, .1);
+      font-size: 11px;
+      letter-spacing: .05em;
+    }
+
+    .lane-head h3 { margin-top: 16px; font-size: 24px; }
+    .lane-head p { color: rgba(255, 255, 255, .72); font-size: 13px; }
+
+    .lane-body { padding: 24px; }
+
+    .state-track {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 9px;
+      align-items: stretch;
+    }
+
+    .state-node {
+      position: relative;
+      display: grid;
+      align-content: center;
+      min-height: 116px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fbfcfe;
+    }
+
+    .state-node::after {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      right: -13px;
+      color: var(--line-strong);
+      content: "›";
+      font-size: 26px;
+      font-weight: 800;
+      transform: translateY(-50%);
+    }
+
+    .state-node:last-child::after { display: none; }
+    .state-node strong { font-size: 13px; line-height: 1.35; }
+    .state-node span { margin-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.45; }
+
+    .state-chip {
+      width: fit-content;
+      margin-bottom: 8px;
+      padding: 4px 8px;
+      color: var(--blue);
+      background: var(--blue-soft);
+      font-size: 10px;
+      letter-spacing: .03em;
+    }
+
+    .processing .state-chip { color: var(--purple); background: var(--purple-soft); }
+    .washer .state-chip { color: var(--teal); background: var(--teal-soft); }
+
+    .lane-notes {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 13px;
+    }
+
+    .lane-note {
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      color: var(--muted);
+      background: #fbfcfe;
+      font-size: 12px;
+    }
+
+    .lane-note strong { display: block; margin-bottom: 3px; color: var(--ink); }
+
+    .mode-table {
+      width: 100%;
+      margin-top: 14px;
+      border-collapse: separate;
+      border-spacing: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      font-size: 12px;
+    }
+
+    .mode-table th,
+    .mode-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .mode-table th { color: #45566d; background: #f5f8fb; }
+    .mode-table tr:last-child td { border-bottom: 0; }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 13px;
+    }
+
+    .rule-card {
+      min-height: 178px;
+      padding: 21px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .rule-tag {
+      margin-bottom: 14px;
+      padding: 5px 9px;
+      color: var(--teal);
+      background: var(--teal-soft);
+      font-size: 10px;
+      letter-spacing: .05em;
+    }
+
+    .stage-boundary {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 16px;
+      align-items: stretch;
+      margin-top: 15px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: var(--shadow-small);
+    }
+
+    .stage-box {
+      padding: 17px;
+      border-radius: 14px;
+      background: var(--teal-soft);
+    }
+
+    .stage-box.real { background: var(--purple-soft); }
+    .stage-box strong { display: block; margin-bottom: 5px; }
+    .stage-box p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .handoff {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      min-width: 170px;
+      color: var(--blue);
+      font-weight: 800;
+      text-align: center;
+    }
+
+    .handoff span { color: var(--muted); font-size: 11px; font-weight: 650; }
+
+    .deviation-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .deviation-card {
+      padding: 23px;
+      border: 1px solid;
+      border-radius: 18px;
+      box-shadow: var(--shadow-small);
+    }
+
+    .deviation-card.red { border-color: #efb4ad; background: var(--red-soft); }
+    .deviation-card.orange { border-color: #efc79d; background: var(--orange-soft); }
+    .deviation-card.red h3 { color: var(--red); }
+    .deviation-card.orange h3 { color: var(--orange); }
+
+    .comparison {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+      margin-top: 14px;
+    }
+
+    .comparison > div {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .7);
+      font-size: 12px;
+    }
+
+    .comparison strong { display: block; margin-bottom: 3px; }
+
+    .source-panel { padding: 25px; }
+
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 11px;
+      margin-top: 16px;
+    }
+
+    .source-link {
+      display: block;
+      min-height: 112px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fbfcfe;
+      text-decoration: none;
+      transition: .18s ease;
+    }
+
+    .source-link:hover,
+    .source-link:focus-visible {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+      outline: none;
+      transform: translateY(-2px);
+    }
+
+    .source-link strong { display: block; margin-bottom: 4px; font-size: 13px; }
+    .source-link span { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+
+    .source-note {
+      margin: 16px 0 0;
+      padding-top: 15px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .dimmed {
+      opacity: .17;
+      filter: grayscale(.8);
+      transition: opacity .18s ease;
+    }
+
+    .filtered {
+      outline: 2px solid rgba(23, 105, 224, .22);
+      outline-offset: 2px;
+      transition: opacity .18s ease;
+    }
+
+    footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 34px;
+      padding: 18px 4px 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    footer a { color: var(--blue); font-weight: 760; text-decoration: none; }
+
+    @media (max-width: 1160px) {
+      .hero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scope-grid { grid-template-columns: 1fr; }
+      .phase-strip { grid-template-columns: 1fr; }
+      .phase::after { display: none; }
+      .state-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .state-node::after { display: none; }
+      .rule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 820px) {
+      .page { width: min(100% - 22px, 1540px); margin-top: 11px; }
+      .hero { border-radius: 22px; }
+      .sticky-nav { top: 5px; }
+      .filter-bar { width: 100%; margin-left: 0; padding: 8px 0 0; border: 0; }
+      .section-head { display: block; }
+      .section-head p { margin-top: 7px; text-align: left; }
+      .boundary-flow { grid-template-columns: 1fr; }
+      .flow-arrow { justify-self: center; transform: rotate(90deg); }
+      .decision-grid,
+      .deviation-grid { grid-template-columns: 1fr; }
+      .force-band { grid-template-columns: 1fr; }
+      .lane { grid-template-columns: 1fr; }
+      .lane-head { min-height: auto; }
+      .lane-notes { grid-template-columns: 1fr; }
+      .rule-grid { grid-template-columns: 1fr; }
+      .stage-boundary { grid-template-columns: 1fr; }
+      .handoff { min-height: 70px; }
+      .source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      footer { display: block; }
+    }
+
+    @media (max-width: 560px) {
+      .hero-metrics,
+      .state-track,
+      .source-grid,
+      .comparison { grid-template-columns: 1fr; }
+      .decision-row { grid-template-columns: 1fr; }
+      .decision-row .result { padding: 7px 0 0; border-top: 1px solid var(--line-strong); border-left: 0; }
+      .metric { min-height: auto; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { width: 100%; margin: 0; }
+      .hero { color: #fff !important; print-color-adjust: exact; }
+      .sticky-nav { position: static; box-shadow: none; }
+      .filter-bar { display: none; }
+      .panel,
+      .lane,
+      .decision-card,
+      .rule-card { break-inside: avoid; box-shadow: none; }
+      .dimmed { opacity: 1; filter: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#current-flow">跳到 DES 主链</a>
+  <main class="page" id="top">
+    <header class="hero">
+      <span class="eyebrow">SCHEDULE · H04 · CURRENT IMPLEMENTATION</span>
+      <h1>排产引擎与资源生命周期</h1>
+      <p class="hero-copy">
+        从 H03 的冻结输入进入纯内存离散事件模拟：先决定 demand 何时进入仪器，再决定仪器何时开批；
+        三类 capability 在不同的占用、完成与释放时点上推进同一条事件时间线。
+      </p>
+      <div class="hero-metrics" aria-label="页面关键信息">
+        <div class="metric">
+          <strong>Stage 1</strong>
+          <span>预测蓝图；不读 DB、不写表、不发 MQ</span>
+        </div>
+        <div class="metric">
+          <strong>2 层等待</strong>
+          <span>节点等待池 + 仪器 pendingQueue</span>
+        </div>
+        <div class="metric">
+          <strong>2 类决策</strong>
+          <span>TransferPlanner + ProcessPlanner</span>
+        </div>
+        <div class="metric">
+          <strong>3 条泳道</strong>
+          <span>分液、预处理/分析、清洗</span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="sticky-nav" aria-label="页内导航">
+      <a href="schedule-00-overview.html">H00</a>
+      <a href="schedule-03-freeze-snapshot-validation.html">← H03</a>
+      <a href="schedule-05-phase1-phase2-flow.html">H05 →</a>
+      <a href="#scope">范围</a>
+      <a href="#current-flow">DES 主链</a>
+      <a href="#states">资源生命周期</a>
+      <a href="#design-rules">设计规则</a>
+      <a href="#deviations">偏差</a>
+      <a href="#sources">源码锚点</a>
+      <div class="filter-bar" role="group" aria-label="高亮主题">
+        <button class="filter-button" type="button" data-mode="all" aria-pressed="true">全部</button>
+        <button class="filter-button" type="button" data-mode="des" aria-pressed="false">DES</button>
+        <button class="filter-button" type="button" data-mode="dispenser" aria-pressed="false">分液</button>
+        <button class="filter-button" type="button" data-mode="processing" aria-pressed="false">处理站</button>
+        <button class="filter-button" type="button" data-mode="washer" aria-pressed="false">清洗</button>
+      </div>
+    </nav>
+
+    <section id="scope">
+      <div class="section-head">
+        <h2>边界先于流程</h2>
+        <p>这里画的是阶段一的预测内存模型。H03 冻结输入是唯一入口；动作落表、阶段二真实资源和执行恢复从 H05 开始。</p>
+      </div>
+      <div class="scope-grid">
+        <article class="panel boundary-card" data-topic="des">
+          <span class="rule-tag">INPUT → PURE ENGINE → OUTPUT</span>
+          <h3>冻结值进入，蓝图值返回</h3>
+          <p><code>ScheduleEngine</code> 深拷贝两类输入，避免排产期间对已冻结对象产生反向污染。</p>
+          <div class="boundary-flow" aria-label="H03 到 H05 的边界">
+            <div class="boundary-node">
+              <strong>H03 · RestoredSchedulePlanInput</strong>
+              <span>ResourceSnapshot + ScheduleUnit</span>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <div class="boundary-node engine">
+              <strong>ScheduleEngine.schedule</strong>
+              <span>深拷贝 · 事件队列 · capability 路由</span>
+            </div>
+            <span class="flow-arrow" aria-hidden="true">→</span>
+            <div class="boundary-node">
+              <strong>H05 · SchedulePlan</strong>
+              <span>SchedulePlan.actions + makespan</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel boundary-card" data-topic="des dispenser processing washer">
+          <span class="rule-tag">SCOPE GUARDS</span>
+          <h3>本页不跨过的三条线</h3>
+          <div class="guard-list">
+            <div class="guard">
+              <b>1</b>
+              <div><strong>输入已经冻结</strong><span>hash、active snapshot 和校验生命周期留在 H03。</span></div>
+            </div>
+            <div class="guard">
+              <b>2</b>
+              <div><strong>资源只是预测副本</strong><span>clean / filled / totalSlotUsed 等只服务于蓝图试算。</span></div>
+            </div>
+            <div class="guard">
+              <b>3</b>
+              <div><strong>执行尚未开始</strong><span>动作落表、claim、MQ、runtime 与失败恢复不在 H04。</span></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="current-flow">
+      <div class="section-head">
+        <h2>DES 主链：时间推进，事件后重评</h2>
+        <p>不是先算出完整静态甘特图，而是不断弹出最早事件、更新内存资源，再重新判断仍在等待的 demand。</p>
+      </div>
+      <div class="panel flow-shell" data-topic="des">
+        <div class="phase-strip">
+          <article class="phase">
+            <div class="phase-head"><span class="step-no">01</span><h3>冻结输入与初始事件</h3></div>
+            <ol class="flow-steps">
+              <li>深拷贝 <code>ResourceSnapshot</code> 与 <code>ScheduleUnit</code></li>
+              <li>按 unit 释放时间写入 <code>TASK_RELEASE</code></li>
+              <li>从优先队列弹出当前最早事件</li>
+              <li>按 nodeType / demand / unit 路由 capability</li>
+            </ol>
+          </article>
+          <article class="phase">
+            <div class="phase-head"><span class="step-no">02</span><h3>等待、试算与双决策</h3></div>
+            <ol class="flow-steps">
+              <li><code>BatchPlanner</code> 按 nodeId + nodeType 维护等待池</li>
+              <li>为候选仪器构造 demand 原子窗口</li>
+              <li><code>TransferPlanner</code> 判断是否执行 <code>*_IN</code></li>
+              <li>纯试算后稳定选择候选仪器</li>
+              <li><code>startTransfer</code> 释放上游、占用下游并进入 pendingQueue</li>
+            </ol>
+          </article>
+          <article class="phase">
+            <div class="phase-head"><span class="step-no">03</span><h3>开批、完成与输出</h3></div>
+            <ol class="flow-steps">
+              <li><code>ProcessPlanner</code> 判断 pending 窗口是否开批</li>
+              <li>生成处理动作与对应完成事件</li>
+              <li>事件完成后更新 capability 的预测资源</li>
+              <li>先重评 pendingQueue，再重评节点等待池</li>
+              <li>队列清空后返回 actions 与 makespan</li>
+            </ol>
+          </article>
+        </div>
+        <div class="loop-band">
+          <span class="loop-arrow" aria-hidden="true">↺</span>
+          <span>每个事件都可能解除容量、上游压力或时间约束，因此回到“两级等待”重新评估，而不是只沿当前 unit 单向前进。</span>
+          <code>event → resource → re-evaluate</code>
+        </div>
+      </div>
+
+      <div class="decision-grid">
+        <article class="decision-card transfer" data-topic="des">
+          <span class="rule-tag">NODE WAITING POOL</span>
+          <h3>TransferPlanner：现在要不要进仪器？</h3>
+          <p>只决定 transport / <code>*_IN</code>，不替 <code>ProcessPlanner</code> 决定开批。</p>
+          <div class="decision-paths">
+            <div class="decision-row wait"><strong>物理上不可接收</strong><span class="result">等待；force 模式也不能越过容量</span></div>
+            <div class="decision-row go"><strong>上游存在硬压力</strong><span class="result">立即进样，先释放受压上游</span></div>
+            <div class="decision-row go"><strong>继续等待将延迟处理</strong><span class="result">立即进样，保住预计开批时点</span></div>
+            <div class="decision-row wait"><strong>仅命中 unloading 阈值</strong><span class="result">不会单独构成立即进样理由</span></div>
+            <div class="decision-row go"><strong>force 或无已知后续波次</strong><span class="result">容量允许时进入候选仪器</span></div>
+          </div>
+        </article>
+
+        <article class="decision-card process" data-topic="des">
+          <span class="rule-tag">INSTRUMENT PENDING QUEUE</span>
+          <h3>ProcessPlanner：已经进样，何时开批？</h3>
+          <p>只面对仪器 pendingQueue 中的 demand；接收成功不等于必须立刻处理。</p>
+          <div class="decision-paths">
+            <div class="decision-row wait"><strong>窗口为空</strong><span class="result">无批次可开</span></div>
+            <div class="decision-row go"><strong>关闭窗口已溢出</strong><span class="result">立即开批</span></div>
+            <div class="decision-row go"><strong>BatchDecision 满足</strong><span class="result">满批、阈值或批次规则触发开批</span></div>
+            <div class="decision-row go"><strong>force 或无下一波</strong><span class="result">绕过等待阈值，处理剩余可行窗口</span></div>
+            <div class="decision-row wait"><strong>仍值得等待</strong><span class="result">保留 pending，等待下一事件重评</span></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="force-band" data-topic="des">
+        <strong>事件队列已空，但仍有 demand 等待 → forceFlush</strong>
+        <p>它只绕过批量阈值与等待策略，绝不绕过输入位、总库位、杯型孔位等物理约束；每轮必须产生事件、动作或状态变化。</p>
+        <span class="fail-fast">无真实进展 → fail fast</span>
+      </div>
+    </section>
+
+    <section id="states">
+      <div class="section-head">
+        <h2>三条资源泳道：完成不总等于释放</h2>
+        <p>相同的事件循环驱动三种不同占用模型。看清“何时占用、何时变态、何时释放”，才能解释排产动作之间的空档。</p>
+      </div>
+      <div class="lanes">
+        <article class="lane dispenser" data-topic="dispenser">
+          <header class="lane-head">
+            <span class="lane-label">DispenserCapability</span>
+            <h3>分液</h3>
+            <p>原瓶输入位与杯位是两套资源；先接瓶，开批时才预留 clean 杯。</p>
+          </header>
+          <div class="lane-body">
+            <div class="state-track" aria-label="分液资源生命周期">
+              <div class="state-node"><span class="state-chip">ACTION</span><strong>DISPENSE_IN</strong><span>原瓶进入分液站</span></div>
+              <div class="state-node"><span class="state-chip">OCCUPY</span><strong>input +1</strong><span>原瓶输入位保持占用</span></div>
+              <div class="state-node"><span class="state-chip">WAIT</span><strong>pendingQueue</strong><span>等待杯位和开批规则</span></div>
+              <div class="state-node"><span class="state-chip">RESERVE</span><strong>clean → reserved</strong><span>开批前原子预留洁净杯</span></div>
+              <div class="state-node"><span class="state-chip">EVENT</span><strong>DISPENSE_BATCH_END</strong><span>reserved → filled</span></div>
+              <div class="state-node"><span class="state-chip">FISSION</span><strong>按项目裂变 demand</strong><span>输出保持原子边界</span></div>
+            </div>
+            <div class="lane-notes">
+              <div class="lane-note"><strong>下游接收杯</strong><code>*_IN</code> 开始时 filled → empty；这不是原瓶输入位释放。</div>
+              <div class="lane-note"><strong>原瓶终点释放</strong>只有 <code>TO_STORAGE / TO_WASTE</code> 接收原瓶后 input 才减一。</div>
+              <div class="lane-note"><strong>清洗预测回补</strong><code>WASH_BATCH_END</code> 把来源分液站的 empty 杯预测为 clean。</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="lane processing" data-topic="processing">
+          <header class="lane-head">
+            <span class="lane-label">ProcessingStationCapability</span>
+            <h3>预处理 / 分析</h3>
+            <p>一个 totalSlotUsed 覆盖 pending、processing 与 finished；完成后仍占位。</p>
+          </header>
+          <div class="lane-body">
+            <div class="state-track" aria-label="处理站资源生命周期">
+              <div class="state-node"><span class="state-chip">ACTION</span><strong>下游 *_IN</strong><span>接收 demand 并释放上游</span></div>
+              <div class="state-node"><span class="state-chip">OCCUPY</span><strong>totalSlotUsed +N</strong><span>容量立即计入总占用</span></div>
+              <div class="state-node"><span class="state-chip">WAIT</span><strong>pendingQueue</strong><span>可接收但未必能开批</span></div>
+              <div class="state-node"><span class="state-chip">PROCESS</span><strong>PRETREAT / ANALYZE</strong><span>受 nextProcessStartAt 约束</span></div>
+              <div class="state-node"><span class="state-chip">HOLD</span><strong>finishedQueue</strong><span>处理完成，库位仍占用</span></div>
+              <div class="state-node"><span class="state-chip">RELEASE</span><strong>下游真正接收</strong><span>totalSlotUsed -N</span></div>
+            </div>
+            <table class="mode-table">
+              <thead><tr><th>stationMode</th><th>接收新 demand</th><th>启动下一批</th><th>必须记住</th></tr></thead>
+              <tbody>
+                <tr><td><strong>mode = 1</strong></td><td>processing / finished 存在时拒收</td><td>当前批与已完成占位清空后再评估</td><td>接收与处理更严格串行</td></tr>
+                <tr><td><strong>mode = 2</strong></td><td>总容量仍有空位即可接收</td><td>仍不得早于 <code>nextProcessStartAt</code></td><td>“可接收”不等于“可立即处理”</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="lane washer" data-topic="washer">
+          <header class="lane-head">
+            <span class="lane-label">WasherCapability</span>
+            <h3>清洗</h3>
+            <p>需求拆成单杯，但同一节点等待池可混杯型组批；批数与杯型孔位双重限流。</p>
+          </header>
+          <div class="lane-body">
+            <div class="state-track" aria-label="清洗资源生命周期">
+              <div class="state-node"><span class="state-chip">ATOMIZE</span><strong>组需求 → 单杯 demand</strong><span>保持每杯原子可分配</span></div>
+              <div class="state-node"><span class="state-chip">BATCH</span><strong>同节点混杯型候选</strong><span>不是按杯型拆成独立队列</span></div>
+              <div class="state-node"><span class="state-chip">CAPACITY</span><strong>batch_count + 杯型孔位</strong><span>静态容量与当前名义占用</span></div>
+              <div class="state-node"><span class="state-chip">ACTION</span><strong>WASH_IN</strong><span>释放上游、占用清洗机</span></div>
+              <div class="state-node"><span class="state-chip">EVENT</span><strong>WASH_BATCH_END</strong><span>内部事件，不是设备动作</span></div>
+              <div class="state-node"><span class="state-chip">RETURN</span><strong>empty → clean</strong><span>释放名义占用并预测回补</span></div>
+            </div>
+            <div class="lane-notes">
+              <div class="lane-note"><strong>输出动作只有 WASH_IN</strong>当前阶段一不生成早期口径中的 <code>WASH</code> 或未来 <code>WASH_RETURN</code>。</div>
+              <div class="lane-note"><strong>内部完成推动预测状态</strong>预计 transport 结束后排入 washEnd 事件，再回补来源分液站。</div>
+              <div class="lane-note"><strong>人工交接</strong><code>MANUAL_CUP_HANDOFF</code> 不生成设备处理动作，阶段一也不提前释放上游。</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="design-rules">
+      <div class="section-head">
+        <h2>设计规则：六条不变量</h2>
+        <p>这些规则比单个动作名更稳定，也是阅读测试和排查容量异常时最先核对的边界。</p>
+      </div>
+      <div class="rule-grid">
+        <article class="rule-card" data-topic="des"><span class="rule-tag">RESPONSIBILITY</span><h3>进样与开批分离</h3><p><code>TransferPlanner</code> 只决定是否注入；<code>ProcessPlanner</code> 只决定已进入 pendingQueue 的窗口是否开批。</p></article>
+        <article class="rule-card" data-topic="des dispenser processing washer"><span class="rule-tag">ATOMICITY</span><h3>demand 是原子边界</h3><p>候选窗口可组合原子 demand，但不能为了凑批把一个 demand 拆成部分数量后分别排产。</p></article>
+        <article class="rule-card" data-topic="des"><span class="rule-tag">THRESHOLD</span><h3>阈值触发评估，不是接收门</h3><p>卸载阈值、满批阈值和等待阈值影响“现在是否值得做”，不能覆盖物理容量。</p></article>
+        <article class="rule-card" data-topic="processing"><span class="rule-tag">LIFETIME</span><h3>处理完成 ≠ 库位释放</h3><p>processing 转 finished 只改变状态；必须等下游 <code>*_IN</code> 或固定终点真正接收才释放。</p></article>
+        <article class="rule-card" data-topic="dispenser processing"><span class="rule-tag">ACTION MODEL</span><h3>没有独立 OUT 动作</h3><p>当前引擎不生成 <code>DISPENSE_OUT</code>、<code>PRETREAT_OUT</code>、<code>ANALYZE_OUT</code>；下游 IN 同时承担上游释放。</p></article>
+        <article class="rule-card" data-topic="des dispenser processing washer"><span class="rule-tag">STAGE BOUNDARY</span><h3>预测资源不是真实资源</h3><p>阶段一只在深拷贝上试算动作和 makespan；真实占用、动作状态和并发仲裁属于阶段二。</p></article>
+      </div>
+      <div class="stage-boundary" data-topic="des dispenser processing washer">
+        <div class="stage-box">
+          <strong>阶段一 · 本页</strong>
+          <p>冻结输入副本 → 预测 clean / filled / slot / batch → <code>SchedulePlan.actions + makespan</code></p>
+        </div>
+        <div class="handoff">蓝图交接 →<span>不在此处直接驱动设备</span></div>
+        <div class="stage-box real">
+          <strong>阶段二 · 从 H05 展开</strong>
+          <p>动作持久化 → claim / MQ / runtime → 真实资源与失败恢复</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="deviations">
+      <div class="section-head">
+        <h2>偏差区：代码真相与设计口径并列</h2>
+        <p>这里记录发现的口径冲突，不在可视化任务里擅自修改业务行为。红色是当前代码内部/规格冲突，橙色是早期设计口径与当前实现的差异。</p>
+      </div>
+      <div class="deviation-grid">
+        <article class="deviation-card red" data-topic="des">
+          <span class="rule-tag">CURRENT CODE ↔ 03 SPEC</span>
+          <h3>QC / 平行样入口与 loader 不对称</h3>
+          <p>当前入口 <code>hasNormalSample</code> 使全 QC、全平行任务直接写空蓝图；但只要任务中有普通样，<code>ScheduleUnitLoader</code> 又会接收 <code>QC_SAMPLE</code> 与 <code>PARALLEL</code>，并按项目过滤后一起送入引擎。</p>
+          <div class="comparison">
+            <div><strong>全 QC / 全平行</strong>入口短路 → 空蓝图；loader 根本没有机会处理。</div>
+            <div><strong>混合任务</strong>普通样通过入口 → loader 同时纳入匹配项目的 QC / 平行样。</div>
+            <div><strong>03 spec 旧口径</strong>仍写“只纳入普通样，质控样静默过滤”。</div>
+            <div><strong>H04 处理</strong>忠实并列展示，不在文档可视化中替业务裁决。</div>
+          </div>
+        </article>
+
+        <article class="deviation-card orange" data-topic="des dispenser processing washer">
+          <span class="rule-tag">EARLY DESIGN DRIFT</span>
+          <h3>早期阶段一口径不能照搬</h3>
+          <p>早期说明对阶段一输入、动作和清洗模型的描述已与当前实现分叉，本页按当前代码校正。</p>
+          <div class="comparison">
+            <div><strong>输入漂移</strong>早期口径直接读取当前 Task / 方案；当前链路只消费 H03 冻结恢复值。</div>
+            <div><strong>动作漂移</strong>早期口径仍含 <code>DISPENSE_OUT</code>、旧 <code>WASH</code> 与阶段一 <code>INSTRUMENT_AVAILABLE</code>。</div>
+            <div><strong>队列漂移</strong>早期口径按杯型拆清洗队列；当前同一 node pool 可混杯型组批。</div>
+            <div><strong>mode=2 漂移</strong>早期口径混淆“现在可接收”与“现在可启动处理”。</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <h2>源码锚点与可追溯性</h2>
+        <p>页面语义按当前源码与 CodeGraph 调用链复核；设计文档用于识别漂移，不覆盖当前代码。</p>
+      </div>
+      <div class="panel source-panel">
+        <div class="source-grid">
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/ScheduleEngine.java"><strong>ScheduleEngine</strong><span>DES 入口、深拷贝、事件队列、forceFlush、输出</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/BatchPlanner.java"><strong>BatchPlanner</strong><span>节点等待池、原子窗口与候选相对 FIFO</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/TransferPlanner.java"><strong>TransferPlanner</strong><span>是否执行 *_IN 的独立决策</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/ProcessPlanner.java"><strong>ProcessPlanner</strong><span>pending 窗口是否开批的独立决策</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/capability/DispenserCapability.java"><strong>DispenserCapability</strong><span>原瓶输入位、杯状态与分液裂变</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/capability/ProcessingStationCapability.java"><strong>ProcessingStationCapability</strong><span>mode 规则、总库位与 finished 占用</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/engine/capability/WasherCapability.java"><strong>WasherCapability</strong><span>单杯 demand、混杯组批与预测回补</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-03-engine-design.md"><strong>03 engine spec</strong><span>当前设计说明；附录 I 的 QC 口径存在已标记偏差</span></a>
+        </div>
+        <p class="source-note">
+          复核基线：<code>da791cd3300a6be726036a9dbd832f52909288a2</code>（2026-07-14）。
+          本轮先通过 <code>codegraph explore</code> 读取当前符号源码与调用关系，再按源码锚点核对页面；CodeGraph 索引可用。
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      <span>H04 · 视觉化范围：冻结输入之后，动作持久化之前。</span>
+      <span><a href="schedule-03-freeze-snapshot-validation.html">← H03 冻结快照</a> · <a href="schedule-00-overview.html">返回 H00 总览</a> · <a href="schedule-05-phase1-phase2-flow.html">H05 阶段交接 →</a></span>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const buttons = [...document.querySelectorAll('[data-mode]')];
+      const topics = [...document.querySelectorAll('[data-topic]')];
+
+      function applyFilter(mode) {
+        buttons.forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+        });
+
+        topics.forEach((item) => {
+          const matches = mode === 'all' || item.dataset.topic.split(/\s+/).includes(mode);
+          item.classList.toggle('dimmed', !matches);
+          item.classList.toggle('filtered', mode !== 'all' && matches);
+        });
+      }
+
+      buttons.forEach((button) => {
+        button.addEventListener('click', () => applyFilter(button.dataset.mode));
+      });
+    })();
+  </script>
+</body>
+</html>

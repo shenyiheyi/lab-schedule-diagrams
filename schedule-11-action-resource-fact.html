@@ -1,0 +1,914 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>H11 · 动作与资源事实</title>
+  <style>
+    :root {
+      --ink: #162334;
+      --muted: #637083;
+      --paper: #f3f6fa;
+      --card: #ffffff;
+      --line: #d9e2eb;
+      --navy: #10243b;
+      --navy-2: #193b57;
+      --teal: #0a8c91;
+      --teal-soft: #e7f7f6;
+      --blue: #2672bd;
+      --blue-soft: #ebf4fd;
+      --purple: #7555b5;
+      --purple-soft: #f2edfb;
+      --amber: #c97920;
+      --amber-soft: #fff5e7;
+      --red: #b74848;
+      --red-soft: #fff0ef;
+      --green: #287a5c;
+      --green-soft: #eaf7f0;
+      --shadow: 0 16px 40px rgba(24, 43, 63, .08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 10% 3%, rgba(10, 140, 145, .09), transparent 24rem),
+        radial-gradient(circle at 92% 18%, rgba(117, 85, 181, .08), transparent 26rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+      line-height: 1.65;
+    }
+
+    a { color: inherit; }
+    button { font: inherit; }
+    code, .mono {
+      font-family: Consolas, "SFMono-Regular", monospace;
+      font-size: .91em;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      min-height: 360px;
+      padding: 58px max(24px, calc((100vw - 1360px) / 2)) 46px;
+      color: #f7fbff;
+      background: linear-gradient(130deg, #0d2035 0%, #12324a 52%, #14545b 100%);
+    }
+    .hero::before,
+    .hero::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .hero::before {
+      width: 430px;
+      height: 430px;
+      right: -120px;
+      top: -210px;
+      border: 54px solid rgba(108, 224, 216, .09);
+    }
+    .hero::after {
+      width: 260px;
+      height: 260px;
+      right: 17%;
+      bottom: -205px;
+      border: 42px solid rgba(255, 190, 103, .08);
+    }
+    .hero-inner { position: relative; z-index: 1; max-width: 980px; }
+    .eyebrow {
+      margin: 0 0 13px;
+      color: #72dcd4;
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      margin: 0;
+      max-width: 900px;
+      font-size: clamp(2.35rem, 5.2vw, 4.9rem);
+      line-height: 1.04;
+      letter-spacing: -.055em;
+    }
+    .hero-lead {
+      max-width: 830px;
+      margin: 23px 0 0;
+      color: #d0dde8;
+      font-size: clamp(1rem, 1.45vw, 1.22rem);
+    }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+    .meta-chip {
+      padding: 7px 12px;
+      border: 1px solid rgba(255,255,255,.18);
+      border-radius: 999px;
+      background: rgba(255,255,255,.075);
+      color: #dce9f2;
+      font-size: .82rem;
+    }
+    .hero-rule {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 13px;
+      align-items: center;
+      max-width: 860px;
+      margin-top: 31px;
+      padding: 17px 20px;
+      border-left: 4px solid #60d7cf;
+      background: rgba(6, 18, 30, .34);
+      border-radius: 0 14px 14px 0;
+    }
+    .hero-rule strong { color: #74ddd5; font-size: .72rem; letter-spacing: .13em; }
+    .hero-rule span { color: #f4fbff; font-size: 1.05rem; }
+
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      overflow-x: auto;
+      padding: 10px max(16px, calc((100vw - 1360px) / 2));
+      background: rgba(248, 251, 253, .94);
+      border-bottom: 1px solid rgba(164, 181, 196, .56);
+      backdrop-filter: blur(14px);
+      scrollbar-width: thin;
+    }
+    .top-nav a,
+    .top-nav span {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border-radius: 8px;
+      color: #435164;
+      font-size: .83rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .top-nav a:hover { background: #e9f0f5; color: var(--navy); }
+    .top-nav .nav-home { color: var(--teal); }
+    .top-nav .nav-next { color: #8b96a3; border: 1px dashed #c7d1da; }
+
+    main { width: min(1360px, calc(100% - 38px)); margin: 0 auto; padding: 34px 0 72px; }
+    section { scroll-margin-top: 78px; margin-top: 30px; }
+    .panel {
+      padding: clamp(22px, 3vw, 38px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: rgba(255,255,255,.94);
+      box-shadow: var(--shadow);
+    }
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: end;
+      margin-bottom: 24px;
+    }
+    .section-kicker {
+      margin: 0 0 5px;
+      color: var(--teal);
+      font-size: .73rem;
+      font-weight: 850;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    .section-head h2 { margin: 0; font-size: clamp(1.6rem, 2.9vw, 2.55rem); line-height: 1.18; letter-spacing: -.035em; }
+    .section-head p { max-width: 760px; margin: 8px 0 0; color: var(--muted); }
+    .section-tag { color: #8592a0; font: 700 .74rem Consolas, monospace; letter-spacing: .08em; white-space: nowrap; }
+
+    .scope-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .scope-card {
+      min-height: 164px;
+      padding: 20px;
+      border-radius: 17px;
+      border: 1px solid var(--line);
+      background: #fbfcfe;
+    }
+    .scope-no { display: block; margin-bottom: 15px; color: var(--teal); font: 800 .75rem Consolas, monospace; }
+    .scope-card h3 { margin: 0 0 8px; font-size: 1.06rem; }
+    .scope-card p { margin: 0; color: var(--muted); font-size: .9rem; }
+
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 20px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #f8fafc;
+    }
+    .filter-group { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+    .filter-label { margin-right: 4px; color: var(--muted); font-size: .78rem; font-weight: 800; }
+    .filter-button {
+      border: 1px solid #cdd8e2;
+      border-radius: 999px;
+      padding: 6px 11px;
+      color: #4d5b6d;
+      background: #fff;
+      cursor: pointer;
+      font-size: .8rem;
+      font-weight: 750;
+    }
+    .filter-button[aria-pressed="true"] { color: #fff; border-color: var(--navy-2); background: var(--navy-2); }
+    .filter-status { color: var(--muted); font-size: .78rem; text-align: right; white-space: nowrap; }
+
+    .catalog-shell { display: grid; gap: 14px; }
+    .action-lane {
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 19px;
+      background: #fbfcfe;
+      transition: opacity .2s, transform .2s;
+    }
+    .lane-title { padding: 8px 11px; border-left: 4px solid var(--blue); }
+    .lane-title.cup { border-color: var(--purple); }
+    .lane-title.exit { border-color: var(--amber); }
+    .lane-title.boundary { border-color: #8b98a7; }
+    .lane-title small { display: block; color: #8995a3; font: 800 .67rem Consolas, monospace; letter-spacing: .11em; }
+    .lane-title h3 { margin: 5px 0 4px; font-size: 1.05rem; }
+    .lane-title p { margin: 0; color: var(--muted); font-size: .82rem; }
+    .action-flow { display: flex; align-items: stretch; gap: 22px; min-width: 0; overflow-x: auto; padding: 2px 5px 5px; }
+    .action-node {
+      position: relative;
+      flex: 1 0 145px;
+      min-width: 145px;
+      max-width: 205px;
+      padding: 15px;
+      border: 1px solid #cad8e4;
+      border-radius: 14px;
+      background: #fff;
+      transition: opacity .2s, transform .2s, box-shadow .2s;
+    }
+    .action-node:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      right: -18px;
+      top: calc(50% - 11px);
+      color: #8aa1b3;
+      font-weight: 900;
+    }
+    .action-node strong { display: block; color: var(--navy); font: 800 .79rem Consolas, monospace; overflow-wrap: anywhere; }
+    .action-node span { display: block; margin-top: 7px; color: var(--muted); font-size: .79rem; line-height: 1.45; }
+    .action-node.reserved { border-style: dashed; background: #f5f7f9; }
+    .action-node.command-only { border-color: #e2bc82; background: var(--amber-soft); }
+    .node-badge { display: inline-flex !important; width: auto; margin: 0 0 8px !important; padding: 3px 7px; border-radius: 999px; color: var(--blue) !important; background: var(--blue-soft); font-size: .68rem !important; font-weight: 800; }
+
+    .ledger-flow {
+      display: grid;
+      grid-template-columns: 1fr 58px 1fr 58px 1fr minmax(230px, .86fr);
+      gap: 10px;
+      align-items: stretch;
+    }
+    .ledger-arrow { display: grid; place-items: center; color: #86a0b1; font-size: 1.45rem; font-weight: 900; }
+    .ledger-card,
+    .fact-focus-card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      transition: opacity .2s, transform .2s, box-shadow .2s;
+    }
+    .ledger-card { padding: 20px; }
+    .ledger-card.schedule { border-top: 5px solid var(--teal); }
+    .ledger-card.command { border-top: 5px solid var(--blue); }
+    .ledger-card.item { border-top: 5px solid var(--purple); }
+    .ledger-card.latest { margin-left: 8px; border: 1px dashed #dfb674; background: var(--amber-soft); }
+    .ledger-code { display: block; color: var(--muted); font: 700 .72rem Consolas, monospace; overflow-wrap: anywhere; }
+    .ledger-card h3 { margin: 9px 0 9px; font-size: 1.05rem; }
+    .ledger-card p { margin: 0; color: var(--muted); font-size: .86rem; }
+    .field-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+    .field-list code { padding: 4px 7px; border-radius: 7px; background: #f0f4f7; color: #415164; font-size: .71rem; }
+    .ledger-rule { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); font-size: .8rem; font-weight: 750; }
+
+    .focus-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 18px; }
+    .fact-focus-card { padding: 12px 13px; text-align: left; cursor: pointer; color: var(--ink); }
+    .fact-focus-card span { display: block; color: var(--muted); font-size: .72rem; }
+    .fact-focus-card strong { display: block; margin-top: 3px; font-size: .86rem; }
+    .fact-focus-card[aria-pressed="true"] { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(10, 140, 145, .12); background: var(--teal-soft); }
+
+    .clock-grid { display: grid; grid-template-columns: 1fr 1.18fr 1fr; gap: 14px; }
+    .clock-card {
+      position: relative;
+      padding: 23px;
+      border: 1px solid var(--line);
+      border-radius: 19px;
+      background: #fff;
+      transition: opacity .2s, transform .2s;
+    }
+    .clock-card.plan { background: #f7f9fb; }
+    .clock-card.fact { border-color: #9fd5cf; background: var(--teal-soft); }
+    .clock-card.protocol { background: var(--blue-soft); }
+    .clock-no { color: #8694a3; font: 800 .7rem Consolas, monospace; }
+    .clock-card h3 { margin: 9px 0 9px; }
+    .clock-card p { margin: 0; color: var(--muted); font-size: .88rem; }
+    .clock-line { display: grid; gap: 8px; margin-top: 17px; }
+    .clock-line div { padding: 9px 11px; border-radius: 10px; background: rgba(255,255,255,.72); font-size: .78rem; }
+    .truth-callout { margin-top: 15px; padding: 11px 13px; border-left: 3px solid var(--green); background: var(--green-soft); color: #245f4a; font-size: .82rem; font-weight: 750; }
+
+    .projection-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+    .projection-card {
+      position: relative;
+      overflow: hidden;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+      transition: opacity .2s, transform .2s, box-shadow .2s;
+    }
+    .projection-card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--blue); }
+    .projection-card.cup::before { background: var(--purple); }
+    .projection-card.slot::before { background: var(--amber); }
+    .projection-card.wash::before { background: var(--teal); }
+    .projection-head { display: flex; gap: 13px; justify-content: space-between; align-items: start; }
+    .projection-head h3 { margin: 0; font-size: 1.1rem; }
+    .projection-head code { flex: 0 0 auto; color: var(--muted); font-size: .7rem; }
+    .equation {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 9px;
+      align-items: center;
+      margin: 17px 0;
+      padding: 13px;
+      border-radius: 13px;
+      background: #f6f9fb;
+    }
+    .equation span { font-size: .78rem; color: var(--muted); }
+    .equation strong { color: var(--navy); font-size: .84rem; }
+    .equation b { color: #92a0ae; }
+    .rule-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .rule-box { padding: 11px; border-radius: 11px; font-size: .8rem; }
+    .rule-box.occupy { background: var(--red-soft); color: #7f3a3a; }
+    .rule-box.release { background: var(--green-soft); color: #256148; }
+    .rule-box small { display: block; margin-bottom: 4px; font-weight: 900; letter-spacing: .08em; }
+    .projection-note { margin: 13px 0 0; color: var(--muted); font-size: .8rem; }
+
+    .boundary-grid { display: grid; grid-template-columns: 1.05fr .95fr; gap: 16px; }
+    .boundary-card { padding: 26px; border-radius: 21px; }
+    .boundary-card.global { color: #fff; background: linear-gradient(135deg, #7b4d22, #b06e2e); }
+    .boundary-card.evidence { color: #eefaff; background: linear-gradient(135deg, #143957, #176b71); }
+    .boundary-card h3 { margin: 8px 0 11px; font-size: 1.38rem; }
+    .boundary-card p { margin: 0; color: rgba(255,255,255,.8); }
+    .boundary-code { display: block; color: rgba(255,255,255,.65); font: 800 .72rem Consolas, monospace; letter-spacing: .1em; }
+    .boundary-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-top: 20px; }
+    .boundary-facts div { padding: 12px; border: 1px solid rgba(255,255,255,.17); border-radius: 12px; background: rgba(255,255,255,.08); }
+    .boundary-facts strong { display: block; font: 800 .78rem Consolas, monospace; overflow-wrap: anywhere; }
+    .boundary-facts span { display: block; margin-top: 4px; color: rgba(255,255,255,.72); font-size: .75rem; }
+
+    .note-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .note-card { padding: 21px; border: 1px solid var(--line); border-radius: 17px; background: #fff; }
+    .note-card .note-label { color: var(--amber); font: 800 .69rem Consolas, monospace; letter-spacing: .1em; }
+    .note-card h3 { margin: 8px 0; font-size: 1rem; }
+    .note-card p { margin: 0; color: var(--muted); font-size: .84rem; }
+
+    .source-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 15px; }
+    .source-card { padding: 20px; border: 1px solid var(--line); border-radius: 17px; background: #fff; }
+    .source-card h3 { margin: 0 0 6px; }
+    .source-card p { margin: 0 0 13px; color: var(--muted); font-size: .84rem; }
+    .source-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .source-link {
+      display: inline-flex;
+      align-items: center;
+      min-width: 0;
+      padding: 7px 10px;
+      border: 1px solid #cfdae4;
+      border-radius: 9px;
+      background: #f7f9fb;
+      color: #38556e;
+      text-decoration: none;
+      font: 700 .74rem Consolas, monospace;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .source-link:hover { border-color: var(--teal); color: var(--teal); }
+    .source-link.boundary { cursor: default; color: #909aa5; border-style: dashed; }
+
+    .source-reader { margin-top: 18px; border: 1px solid #aec1d0; border-radius: 17px; overflow: hidden; background: #0f1d2a; color: #d7e7f2; }
+    .source-reader[hidden] { display: none; }
+    .source-reader-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 13px 15px; background: #172a3a; }
+    .source-reader-title { min-width: 0; }
+    .source-reader-title strong { display: block; overflow-wrap: anywhere; }
+    .source-reader-title span { color: #92a8b9; font-size: .76rem; }
+    .source-reader-close { flex: 0 0 auto; border: 1px solid #4c6578; border-radius: 8px; padding: 5px 9px; color: #d8e7ef; background: transparent; cursor: pointer; }
+    .source-reader pre { max-height: 620px; margin: 0; padding: 18px; overflow: auto; white-space: pre; tab-size: 4; font: .78rem/1.62 Consolas, monospace; }
+
+    .filterable.is-muted { opacity: .18; filter: grayscale(.45); }
+    .filterable.is-focused { transform: translateY(-2px); box-shadow: 0 0 0 3px rgba(10,140,145,.13), 0 12px 26px rgba(24,43,63,.08); }
+    .footer { padding: 26px 20px 40px; color: #768393; text-align: center; font-size: .78rem; }
+
+    @media (max-width: 1050px) {
+      .scope-grid { grid-template-columns: repeat(2, 1fr); }
+      .ledger-flow { grid-template-columns: 1fr 38px 1fr; }
+      .ledger-card.item { grid-column: 1; }
+      .ledger-card.latest { grid-column: 3; margin-left: 0; }
+      .focus-strip { grid-template-columns: repeat(3, 1fr); }
+      .note-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 820px) {
+      main { width: min(100% - 24px, 1360px); padding-top: 20px; }
+      .hero { min-height: auto; padding: 42px 22px 36px; }
+      .hero h1 { font-size: 2.35rem; line-height: 1.08; letter-spacing: -.04em; }
+      .hero-rule { grid-template-columns: 1fr; }
+      .top-nav { padding-inline: 12px; }
+      .panel { padding: 20px; border-radius: 19px; }
+      .section-head { display: block; }
+      .section-tag { display: block; margin-top: 10px; }
+      .scope-grid,
+      .projection-grid,
+      .boundary-grid,
+      .source-grid,
+      .clock-grid { grid-template-columns: 1fr; }
+      .filter-bar { grid-template-columns: 1fr; }
+      .filter-status { text-align: left; white-space: normal; }
+      .action-lane { grid-template-columns: 1fr; }
+      .action-flow { display: grid; grid-template-columns: 1fr; overflow: visible; gap: 22px; }
+      .action-node { width: 100%; max-width: none; min-width: 0; }
+      .action-node:not(:last-child)::after { content: "↓"; right: auto; left: calc(50% - 5px); top: auto; bottom: -22px; }
+      .ledger-flow { grid-template-columns: 1fr; }
+      .ledger-arrow { min-height: 28px; transform: rotate(90deg); }
+      .ledger-card.item,
+      .ledger-card.latest { grid-column: auto; }
+      .focus-strip { grid-template-columns: 1fr 1fr; }
+      .boundary-facts { grid-template-columns: 1fr; }
+      .rule-pair { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; font-size: 10pt; }
+      .top-nav, .filter-bar, .source-reader { display: none !important; }
+      .hero { min-height: auto; padding: 24px; color: #111; background: #fff; border-bottom: 2px solid #333; }
+      .hero-lead, .hero-rule span, .meta-chip { color: #333; }
+      .panel { box-shadow: none; break-inside: avoid; }
+      main { width: 100%; }
+      .filterable.is-muted { opacity: 1; filter: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <p class="eyebrow">Schedule Architecture · H11</p>
+      <h1>动作为什么完成，<br>资源为什么释放</h1>
+      <p class="hero-lead">命令回报不是资源事实，设备 latest 也不是动作事实。平台先把设备或人工结果投影到任务动作，再从动作的实际开始与结束推导任务级资源。</p>
+      <div class="hero-meta">
+        <span class="meta-chip">当前实现 · 2026-07-15</span>
+        <span class="meta-chip">代码基线 · da791cd3</span>
+        <span class="meta-chip">任务动作 · 12 + 1 预留</span>
+        <span class="meta-chip">业务源码改动 · 0</span>
+      </div>
+      <div class="hero-rule">
+        <strong>FACT ORDER</strong>
+        <span>设备 / 人工结果 → 动作 actual 事实 → 资源投影；latest 只在旁边做 gate 与偏差证据。</span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="top-nav" aria-label="页面导航">
+    <a class="nav-home" href="schedule-00-overview.html">H00 总览</a>
+    <a href="schedule-10-incremental-replan.html">← H10 追加重排</a>
+    <a href="#scope">范围</a>
+    <a href="#current-flow">动作目录</a>
+    <a href="#states">事实账</a>
+    <a href="#fact-lifecycle">三类时间</a>
+    <a href="#resource-projection">资源投影</a>
+    <a href="#design-rules">关键边界</a>
+    <a href="#deviations">实现约束</a>
+    <a href="#sources">依据</a>
+    <a class="nav-next" href="schedule-12-wash-storage-return.html">H12 清洗与回流 →</a>
+  </nav>
+
+  <main>
+    <section class="panel" id="scope">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Scope & invariants</p>
+          <h2>先固定四条不可混用的口径</h2>
+          <p>本页只解释动作事实、命令事实与任务级资源快照的关系；逐协议结果见 H07，latest gate 见 H08，清洗回流规划留到 H12。</p>
+        </div>
+        <span class="section-tag">01 · SCOPE</span>
+      </div>
+      <div class="scope-grid">
+        <article class="scope-card">
+          <span class="scope-no">01 / ACTION</span>
+          <h3>动作必须可被事实闭合</h3>
+          <p><code>t_task_item_schedule</code> 不保存纯展示占位；每一行都要有设备、人工或明确业务事实的完成路径。</p>
+        </article>
+        <article class="scope-card">
+          <span class="scope-no">02 / CLOCK</span>
+          <h3>预计时间不能释放资源</h3>
+          <p><code>estimated_start/end</code> 属于蓝图。资源只认实际接收、实际完成、命令结果投影或人工完成。</p>
+        </article>
+        <article class="scope-card">
+          <span class="scope-no">03 / LATEST</span>
+          <h3>设备状态只能作旁证</h3>
+          <p>1007、2005、5000 latest 用于 gate、护栏、偏差和展示，不直接覆盖动作的 <code>actual_*</code>。</p>
+        </article>
+        <article class="scope-card">
+          <span class="scope-no">04 / GLOBAL</span>
+          <h3>回流命令不冒充任务动作</h3>
+          <p><code>WASH_RETURN</code> 是全局后台命令；当前 planner 不写 taskCode 或 scheduleId，不进入当前任务资源快照。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="current-flow">
+      <span id="catalog" aria-hidden="true"></span>
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Action catalog</p>
+          <h2>动作目录按物理对象读，不按枚举顺序背</h2>
+          <p>原瓶和子样杯会在分液后分叉。搬运时间由具体业务动作承载，TRANSPORT 只保留枚举；WASH_RETURN 则完全位于动作表之外。</p>
+        </div>
+        <span class="section-tag">02 · CATALOG</span>
+      </div>
+
+      <div class="filter-bar" aria-label="页面筛选">
+        <div class="filter-group" aria-label="对象筛选">
+          <span class="filter-label">对象</span>
+          <button class="filter-button" data-filter-group="object" data-filter-value="all" aria-pressed="true">全部</button>
+          <button class="filter-button" data-filter-group="object" data-filter-value="bottle" aria-pressed="false">原瓶</button>
+          <button class="filter-button" data-filter-group="object" data-filter-value="cup" aria-pressed="false">子样杯</button>
+          <button class="filter-button" data-filter-group="object" data-filter-value="slot" aria-pressed="false">处理孔位</button>
+          <button class="filter-button" data-filter-group="object" data-filter-value="wash" aria-pressed="false">清洗</button>
+        </div>
+        <div class="filter-group" aria-label="证据层筛选">
+          <span class="filter-label">证据层</span>
+          <button class="filter-button" data-filter-group="layer" data-filter-value="all" aria-pressed="true">全部</button>
+          <button class="filter-button" data-filter-group="layer" data-filter-value="action" aria-pressed="false">动作</button>
+          <button class="filter-button" data-filter-group="layer" data-filter-value="command" aria-pressed="false">命令</button>
+          <button class="filter-button" data-filter-group="layer" data-filter-value="resource" aria-pressed="false">资源</button>
+          <button class="filter-button" data-filter-group="layer" data-filter-value="latest" aria-pressed="false">latest</button>
+        </div>
+        <div class="filter-status" id="filter-status" aria-live="polite">当前显示：全部对象 · 全部证据层</div>
+      </div>
+
+      <div class="catalog-shell">
+        <article class="action-lane filterable" data-object="bottle" data-layer="action" data-facts="schedule">
+          <div class="lane-title">
+            <small>BOTTLE PATH</small>
+            <h3>原瓶主链</h3>
+            <p>出库、进入分液、完成分液，最后回库或废弃。</p>
+          </div>
+          <div class="action-flow">
+            <div class="action-node filterable" data-object="bottle" data-layer="action" data-facts="schedule"><span class="node-badge">任务动作</span><strong>OUTBOUND</strong><span>仓储交接；可由后续 DISPENSE_IN 成功同步闭合。</span></div>
+            <div class="action-node filterable" data-object="bottle" data-layer="action command" data-facts="schedule command item"><span class="node-badge">ADS</span><strong>DISPENSE_IN</strong><span>4002 成功后原瓶占用分液输入位。</span></div>
+            <div class="action-node filterable" data-object="bottle cup" data-layer="action command" data-facts="schedule command item"><span class="node-badge">扫码触发</span><strong>DISPENSE</strong><span>1002 开始，1005/1006 覆盖子样终态。</span></div>
+            <div class="action-node filterable" data-object="bottle" data-layer="action command" data-facts="schedule command item"><span class="node-badge">原样终点</span><strong>TO_STORAGE / TO_WASTE</strong><span>4002 成功释放分液输入位。</span></div>
+          </div>
+        </article>
+
+        <article class="action-lane filterable" data-object="cup slot wash" data-layer="action command" data-facts="schedule command item">
+          <div class="lane-title cup">
+            <small>SUB-SAMPLE PATH</small>
+            <h3>子样杯处理链</h3>
+            <p>下游 IN 动作同时表达搬运完成和新站点接收。</p>
+          </div>
+          <div class="action-flow">
+            <div class="action-node filterable" data-object="cup slot" data-layer="action command" data-facts="schedule command item"><span class="node-badge">接收</span><strong>PRETREAT_IN</strong><span>离开分液完成区，进入预处理站并占孔位。</span></div>
+            <div class="action-node filterable" data-object="cup slot" data-layer="action command" data-facts="schedule command item"><span class="node-badge">处理</span><strong>PRETREAT</strong><span>2001 开始，2003/2004 结果覆盖完成。</span></div>
+            <div class="action-node filterable" data-object="cup slot" data-layer="action command" data-facts="schedule command item"><span class="node-badge">接收</span><strong>ANALYZE_IN</strong><span>释放上游处理孔位，进入分析站。</span></div>
+            <div class="action-node filterable" data-object="cup slot" data-layer="action command" data-facts="schedule command item"><span class="node-badge">处理</span><strong>ANALYZE</strong><span>因子结果覆盖完成，但杯仍占分析站。</span></div>
+            <div class="action-node filterable" data-object="cup wash" data-layer="action command" data-facts="schedule command item"><span class="node-badge">清洗接收</span><strong>WASH_IN</strong><span>4008 成功闭合动作；清洗时长只形成预计退样点。</span></div>
+          </div>
+        </article>
+
+        <article class="action-lane filterable" data-object="cup slot wash" data-layer="action resource latest" data-facts="schedule snapshot latest">
+          <div class="lane-title exit">
+            <small>FALLBACK & MANUAL</small>
+            <h3>异常与人工出口</h3>
+            <p>清洗不可接收时可以暂存；末端也可以等待人工交接。</p>
+          </div>
+          <div class="action-flow">
+            <div class="action-node filterable" data-object="cup slot" data-layer="action latest" data-facts="schedule latest"><span class="node-badge">运行期 fallback</span><strong>CUP_TEMP_STORAGE</strong><span>分析站搬到分液站暂存废杯位，释放分析站孔位。</span></div>
+            <div class="action-node filterable" data-object="cup wash" data-layer="action command" data-facts="schedule command item"><span class="node-badge">复用动作</span><strong>WASH_IN</strong><span>从暂存分液站送洗，区别只在 sourceInstrumentId。</span></div>
+            <div class="action-node filterable" data-object="cup slot" data-layer="action latest" data-facts="schedule latest"><span class="node-badge">人工事实</span><strong>MANUAL_CUP_HANDOFF</strong><span>2005 孔位变为空/已搬走，或人工诊断完成。</span></div>
+          </div>
+        </article>
+
+        <article class="action-lane filterable" data-object="bottle cup slot wash" data-layer="action command resource" data-facts="schedule command item snapshot">
+          <div class="lane-title boundary">
+            <small>NOT A NORMAL ACTION</small>
+            <h3>非动作边界</h3>
+            <p>两个名字看起来像动作，但不能画进普通任务主链。</p>
+          </div>
+          <div class="action-flow">
+            <div class="action-node reserved filterable" data-object="bottle cup" data-layer="action" data-facts="schedule"><span class="node-badge">预留</span><strong>TRANSPORT</strong><span>枚举存在，V1 不生成；transport_id 只是搬运设备引用。</span></div>
+            <div class="action-node command-only filterable" data-object="wash" data-layer="command resource" data-facts="command item snapshot"><span class="node-badge">后台命令</span><strong>WASH_RETURN</strong><span>不进动作表，不写任务归属，不释放当前任务资源快照。</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="states">
+      <span id="fact-ledgers" aria-hidden="true"></span>
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Fact ownership</p>
+          <h2>三本平台事实账，各自回答不同问题</h2>
+          <p>结果先定位 command 和 item，再由统一 writer 投影到 schedule。latest 放在虚线侧栏，只能提供设备当下证据。</p>
+        </div>
+        <span class="section-tag">03 · LEDGERS</span>
+      </div>
+      <div class="ledger-flow">
+        <article class="ledger-card command filterable" data-object="bottle cup slot wash" data-layer="command" data-facts="command">
+          <span class="ledger-code">t_schedule_action_command</span>
+          <h3>命令父表</h3>
+          <p>一条设备协议命令的发送与通讯终态；路径字段只是摘要。</p>
+          <div class="field-list"><code>command_token</code><code>sent_at</code><code>ack_at</code><code>completed_at</code><code>expected_completed_at</code><code>source_snapshot_key</code></div>
+          <div class="ledger-rule">回答：这条协议命令走到哪一步？</div>
+        </article>
+        <div class="ledger-arrow" aria-hidden="true">→</div>
+        <article class="ledger-card item filterable" data-object="bottle cup slot wash" data-layer="command" data-facts="item">
+          <span class="ledger-code">t_schedule_action_command_item</span>
+          <h3>命令明细</h3>
+          <p>逐样品/子样/杯型的映射、真实路径、数量和结果审计。</p>
+          <div class="field-list"><code>schedule_id</code><code>item_key</code><code>from/to</code><code>quantity</code><code>result_payload</code></div>
+          <div class="ledger-rule">回答：设备返回的这一项属于谁？</div>
+        </article>
+        <div class="ledger-arrow" aria-hidden="true">→</div>
+        <article class="ledger-card schedule filterable" data-object="bottle cup slot wash" data-layer="action resource" data-facts="schedule snapshot">
+          <span class="ledger-code">t_task_item_schedule</span>
+          <h3>任务动作表</h3>
+          <p>平台认定的任务动作开始、结束、状态和物理路径事实。</p>
+          <div class="field-list"><code>action_type</code><code>actual_start</code><code>actual_end</code><code>status</code><code>instrument_id</code><code>source_instrument_id</code></div>
+          <div class="ledger-rule">回答：任务动作是否真的开始或结束？</div>
+        </article>
+        <aside class="ledger-card latest filterable" data-object="bottle cup slot wash" data-layer="latest" data-facts="latest">
+          <span class="ledger-code">runtime latest</span>
+          <h3>设备旁证</h3>
+          <p>1007 / 2005 / 5000 只用于 gate、偏差和展示；它们不能跨过 writer 直接改 schedule。</p>
+          <div class="field-list"><code>freshness</code><code>capacity</code><code>sampleStates</code><code>allowIn/out</code></div>
+          <div class="ledger-rule">回答：现在是否允许执行，以及是否存在偏差？</div>
+        </aside>
+      </div>
+      <div class="focus-strip" aria-label="事实聚焦">
+        <button class="fact-focus-card" data-fact-focus="schedule" aria-pressed="false"><span>动作事实</span><strong>Schedule</strong></button>
+        <button class="fact-focus-card" data-fact-focus="command" aria-pressed="false"><span>父命令</span><strong>Command</strong></button>
+        <button class="fact-focus-card" data-fact-focus="item" aria-pressed="false"><span>命令明细</span><strong>Command Item</strong></button>
+        <button class="fact-focus-card" data-fact-focus="snapshot" aria-pressed="false"><span>资源投影</span><strong>Runtime Snapshot</strong></button>
+        <button class="fact-focus-card" data-fact-focus="latest" aria-pressed="false"><span>设备旁证</span><strong>Latest</strong></button>
+      </div>
+    </section>
+
+    <section class="panel" id="fact-lifecycle">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Three clocks</p>
+          <h2>计划时间、通讯时间和业务时间不能互相顶替</h2>
+          <p><code>TaskItemScheduleFactWriter</code> 是把结果变成动作事实的统一门。读取 trace 或资源时，先确认字段属于哪一只时钟。</p>
+        </div>
+        <span class="section-tag">04 · CLOCKS</span>
+      </div>
+      <div class="clock-grid">
+        <article class="clock-card plan filterable" data-object="bottle cup slot wash" data-layer="action" data-facts="schedule">
+          <span class="clock-no">PLAN · BLUEPRINT</span>
+          <h3>预计时间</h3>
+          <p>蓝图排出的窗口，允许被重排替换；不能单独证明设备已接收或资源已释放。</p>
+          <div class="clock-line"><div><code>estimated_start</code></div><div><code>estimated_end</code></div><div><code>claim_after_time</code></div></div>
+        </article>
+        <article class="clock-card fact filterable" data-object="bottle cup slot wash" data-layer="action resource" data-facts="schedule snapshot">
+          <span class="clock-no">BUSINESS · AUTHORITY</span>
+          <h3>动作实际事实</h3>
+          <p>发送成功可补 actualStart；明确成功/人工完成写 actualEnd；明确设备失败关闭开放动作。</p>
+          <div class="clock-line"><div><code>NULL → actual_start + RUNNING</code></div><div><code>actual_end + SUCCEEDED / FAILED</code></div><div><code>Rabbit late fail: RUNNING → NOT_STARTED</code></div></div>
+          <div class="truth-callout">资源投影只从这一层及其明确人工投影出发。</div>
+        </article>
+        <article class="clock-card protocol filterable" data-object="bottle cup slot wash" data-layer="command" data-facts="command item">
+          <span class="clock-no">PROTOCOL · COMMUNICATION</span>
+          <h3>命令通讯时间</h3>
+          <p>父命令 completedAt 只代表 ACK 链路结束。WASH_ACCEPT 的 expectedCompletedAt 只是最早可退样诊断点。</p>
+          <div class="clock-line"><div><code>sent_at</code></div><div><code>ack_at / completed_at</code></div><div><code>expected_completed_at</code></div></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="resource-projection">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Resource projection</p>
+          <h2>四类资源不是第二本库存表，而是动作事实的投影</h2>
+          <p><code>ScheduleRuntimeResourceServiceImpl</code> 先复制冻结静态资源，再读取当前任务 schedule，按真实开始/完成事实重算占用。</p>
+        </div>
+        <span class="section-tag">05 · PROJECTION</span>
+      </div>
+      <div class="projection-grid">
+        <article class="projection-card filterable" data-object="bottle" data-layer="action resource" data-facts="schedule snapshot">
+          <div class="projection-head"><h3>分液输入瓶位</h3><code>inputSlotUsed</code></div>
+          <div class="equation"><span>完成 DISPENSE_IN</span><b>−</b><span>完成原样终点</span><strong>当前占用瓶数</strong><b>=</b><strong>按原瓶去重累计</strong></div>
+          <div class="rule-pair"><div class="rule-box occupy"><small>占用</small>DISPENSE_IN 成功，且同一原瓶 TO_STORAGE / TO_WASTE 未成功。</div><div class="rule-box release"><small>释放</small>原样终点动作成功；不看预计离站时间。</div></div>
+          <p class="projection-note">多瓶型时从冻结 ScheduleUnit 反查 sampleBottleId；裸重载只能在单一配置下兜底。</p>
+        </article>
+
+        <article class="projection-card cup filterable" data-object="cup" data-layer="action resource" data-facts="schedule snapshot">
+          <div class="projection-head"><h3>分液完成区杯库存</h3><code>clean + filled + empty + waste ≤ capacity</code></div>
+          <div class="equation"><span>DISPENSE 子样</span><b>→</b><span>下游是否开始</span><strong>仍在完成区</strong><b>/</b><strong>已离开身份杯</strong></div>
+          <div class="rule-pair"><div class="rule-box occupy"><small>形成</small>分液完成且下游未开始：filled；下游已开始：在容量内转为 empty。</div><div class="rule-box release"><small>暂存</small>CUP_TEMP_STORAGE 完成把已有 empty 转 waste；满容量时不再挤占 clean。</div></div>
+          <p class="projection-note">同杯型的下游累计超过容量时 clean 归零，不制造“库存超过容量”。</p>
+        </article>
+
+        <article class="projection-card slot filterable" data-object="cup slot" data-layer="action resource latest" data-facts="schedule snapshot latest">
+          <div class="projection-head"><h3>预处理 / 分析孔位</h3><code>totalSlotUsed</code></div>
+          <div class="equation"><span>IN 动作完成</span><b>−</b><span>下游开始/人工完成</span><strong>当前占用</strong><b>=</b><strong>仍等待离站的杯</strong></div>
+          <div class="rule-pair"><div class="rule-box occupy"><small>占用</small>PRETREAT_IN / ANALYZE_IN 成功。</div><div class="rule-box release"><small>释放</small>ANALYZE_IN、WASH_IN actualStart、暂存完成或人工交接完成。</div></div>
+          <p class="projection-note">2005 只在孔位从非释放态变为 0/3 时闭合人工交接；latest 本身不直接改其它动作。</p>
+        </article>
+
+        <article class="projection-card wash filterable" data-object="cup wash" data-layer="action resource command latest" data-facts="schedule command item snapshot latest">
+          <div class="projection-head"><h3>任务级清洗站占用</h3><code>washerSlotUsed</code></div>
+          <div class="equation"><span>WASH_IN actualStart</span><b>−</b><span>FAILED / CANCELLED</span><strong>任务快照占用</strong><b>≠</b><strong>5000 物理窗口</strong></div>
+          <div class="rule-pair"><div class="rule-box occupy"><small>占用</small>WASH_IN 已开始且不是失败/取消，按 sampleCupId 累计。</div><div class="rule-box release"><small>不释放</small>WASH_RETURN 无任务归属，不反向抵扣当前任务 washerSlotUsed。</div></div>
+          <p class="projection-note">5000 决定能否接收与何时回流；它不证明某条任务动作的样品身份。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="design-rules">
+      <span id="boundaries" aria-hidden="true"></span>
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Hard boundaries</p>
+          <h2>两条边界必须一直画在任务事实之外</h2>
+          <p>一个是全局后台回流，一个是设备当前状态。它们都重要，但都不能越权成为任务动作事实。</p>
+        </div>
+        <span class="section-tag">06 · BOUNDARIES</span>
+      </div>
+      <div class="boundary-grid">
+        <article class="boundary-card global filterable" data-object="wash" data-layer="command resource" data-facts="command item snapshot">
+          <span class="boundary-code">GLOBAL COMMAND · WASH_RETURN</span>
+          <h3>一条父命令可以跨目标，但不属于某个任务</h3>
+          <p>当前 planner 以 5000 窗口 sourceSnapshotKey 幂等；父命令只写搬运设备、清洗站和摘要目标，明细只写杯型、路径与数量。</p>
+          <div class="boundary-facts"><div><strong>task_code = null</strong><span>不绑定任务</span></div><div><strong>schedule_id = null</strong><span>不绑定动作</span></div><div><strong>quantity + path</strong><span>只搬运物理杯型数量</span></div></div>
+        </article>
+        <article class="boundary-card evidence filterable" data-object="bottle cup slot wash" data-layer="latest" data-facts="latest">
+          <span class="boundary-code">SIDE EVIDENCE · RUNTIME LATEST</span>
+          <h3>latest 可以阻断，却不能“修正”平台事实</h3>
+          <p>容量不足、过期、报警和物理数量偏差进入 gate 或异常事件。即使 latest 显示空位，也不能释放平台仍认为占用的样品或杯。</p>
+          <div class="boundary-facts"><div><strong>gate</strong><span>允许 / 等待 / 阻断</span></div><div><strong>deviation</strong><span>记录平台与设备偏差</span></div><div><strong>no overwrite</strong><span>不写 schedule actual</span></div></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel" id="deviations">
+      <span id="implementation-notes" aria-hidden="true"></span>
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Current implementation notes</p>
+          <h2>当前代码的三个收敛点</h2>
+          <p>07 spec 与实现总体一致；下面三点是理解当前代码时必须保留的实现约束，不在本页修改。</p>
+        </div>
+        <span class="section-tag">07 · NOTES</span>
+      </div>
+      <div class="note-grid">
+        <article class="note-card filterable" data-object="bottle cup slot wash" data-layer="action command resource" data-facts="schedule command item snapshot"><span class="note-label">PROJECTION FIRST</span><h3>资源服务只直接读取 schedule</h3><p>command item、设备结果和人工操作必须先经 writer 投影成动作 actual 事实；资源服务不会再扫描命令表猜测业务完成。</p></article>
+        <article class="note-card filterable" data-object="cup slot" data-layer="action latest" data-facts="schedule latest"><span class="note-label">FIFO LIMIT</span><h3>2005 人工交接没有孔位绑定</h3><p>2005 只提供释放孔位数量；当前按同来源仪器的 <code>estimated_start,id</code> 顺序闭合开放 MANUAL_CUP_HANDOFF。</p></article>
+        <article class="note-card filterable" data-object="bottle cup slot wash" data-layer="resource" data-facts="snapshot"><span class="note-label">FROZEN OVERLOAD</span><h3>生产重排使用冻结静态资源</h3><p>裸 <code>deriveSnapshot(taskCode, now)</code> 会读当前配置，但未发现生产调用；重排入口传入 active snapshot 恢复出的静态资源和 frozen units。</p></article>
+      </div>
+    </section>
+
+    <section class="panel" id="sources">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Code & design sources</p>
+          <h2>代码与设计依据</h2>
+          <p>点击 Java 或 Markdown 文件会在本页打开只读内容，不下载，也不离开 H11。</p>
+        </div>
+        <span class="section-tag">08 · SOURCES</span>
+      </div>
+      <div class="source-grid">
+        <article class="source-card">
+          <h3>动作、命令与资源实现</h3>
+          <p>动作目录、事实写入、资源派生、人工交接和全局回流边界。</p>
+          <div class="source-list">
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service-api/src/main/java/com/py/lab/base/api/enums/ScheduleActionTypeEnum.java">ScheduleActionTypeEnum.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/fact/TaskItemScheduleFactWriter.java">TaskItemScheduleFactWriter.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/ScheduleActionFactUpdater.java">ScheduleActionFactUpdater.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/resource/ScheduleRuntimeResourceServiceImpl.java">ScheduleRuntimeResourceServiceImpl.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/ManualCupHandoffServiceImpl.java">ManualCupHandoffServiceImpl.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/WashAcceptResultApplier.java">WashAcceptResultApplier.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/wash/WashReturnPlannerImpl.java">WashReturnPlannerImpl.java</a>
+          </div>
+        </article>
+        <article class="source-card">
+          <h3>实体、权威设计与相邻章节</h3>
+          <p>表字段语义以实体与 07 spec 交叉阅读；清洗专项由 H12 展开。</p>
+          <div class="source-list">
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/TaskItemSchedule.java">TaskItemSchedule.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/ScheduleActionCommand.java">ScheduleActionCommand.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/ScheduleActionCommandItem.java">ScheduleActionCommandItem.java</a>
+            <a class="source-link source-read-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-07-action-resource-fact-design.md">simulation-schedule-07-action-resource-fact-design.md</a>
+            <a class="source-link" href="schedule-10-incremental-replan.html">H10 · 追加与增量重排</a>
+            <a class="source-link" href="schedule-12-wash-storage-return.html">H12 · 清洗、暂存与回流</a>
+          </div>
+        </article>
+      </div>
+
+      <article class="source-reader" id="source-reader" aria-labelledby="source-reader-name" aria-live="polite" hidden>
+        <div class="source-reader-head">
+          <div class="source-reader-title"><strong id="source-reader-name">只读源码</strong><span id="source-reader-meta">选择上方文件</span></div>
+          <button class="source-reader-close" id="source-reader-close" type="button">关闭</button>
+        </div>
+        <pre id="source-reader-content">选择上方 Java 或 Markdown 文件。</pre>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">H11 · 当前代码快照阅读页 · 业务规则仍以 07 动作资源事实 spec 为准</footer>
+
+  <script>
+    (() => {
+      const labels = {
+        object: { all: '全部对象', bottle: '原瓶', cup: '子样杯', slot: '处理孔位', wash: '清洗' },
+        layer: { all: '全部证据层', action: '动作', command: '命令', resource: '资源', latest: 'latest' }
+      };
+      const state = { object: 'all', layer: 'all', fact: 'all' };
+      const filterables = [...document.querySelectorAll('.filterable')];
+      const filterStatus = document.getElementById('filter-status');
+
+      const tokenMatch = (element, attribute, selected) => {
+        if (selected === 'all') return true;
+        const tokens = (element.dataset[attribute] || '').split(/\s+/).filter(Boolean);
+        return tokens.includes(selected);
+      };
+
+      const applyState = () => {
+        filterables.forEach((element) => {
+          const filterMatched = tokenMatch(element, 'object', state.object)
+            && tokenMatch(element, 'layer', state.layer);
+          const facts = (element.dataset.facts || '').split(/\s+/).filter(Boolean);
+          const factMatched = state.fact === 'all' || facts.includes(state.fact);
+          element.classList.toggle('is-muted', !filterMatched || !factMatched);
+          element.classList.toggle('is-focused', filterMatched && state.fact !== 'all' && factMatched);
+        });
+        const factLabel = state.fact === 'all' ? '' : ` · 聚焦 ${state.fact}`;
+        filterStatus.textContent = `当前显示：${labels.object[state.object]} · ${labels.layer[state.layer]}${factLabel}`;
+      };
+
+      document.querySelectorAll('.filter-button').forEach((button) => {
+        button.addEventListener('click', () => {
+          const group = button.dataset.filterGroup;
+          state[group] = button.dataset.filterValue;
+          document.querySelectorAll(`.filter-button[data-filter-group="${group}"]`).forEach((peer) => {
+            peer.setAttribute('aria-pressed', String(peer === button));
+          });
+          applyState();
+        });
+      });
+
+      document.querySelectorAll('.fact-focus-card').forEach((button) => {
+        button.addEventListener('click', () => {
+          const value = button.dataset.factFocus;
+          state.fact = state.fact === value ? 'all' : value;
+          document.querySelectorAll('.fact-focus-card').forEach((peer) => {
+            peer.setAttribute('aria-pressed', String(state.fact !== 'all' && peer.dataset.factFocus === state.fact));
+          });
+          applyState();
+        });
+      });
+
+      const reader = document.getElementById('source-reader');
+      const readerName = document.getElementById('source-reader-name');
+      const readerMeta = document.getElementById('source-reader-meta');
+      const readerContent = document.getElementById('source-reader-content');
+      const closeReader = document.getElementById('source-reader-close');
+
+      document.querySelectorAll('.source-read-link').forEach((link) => {
+        link.addEventListener('click', async (event) => {
+          event.preventDefault();
+          const href = link.getAttribute('href');
+          reader.hidden = false;
+          readerName.textContent = link.textContent.trim();
+          readerMeta.textContent = '正在载入…';
+          readerContent.textContent = '';
+          reader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          try {
+            const response = await fetch(href);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const text = await response.text();
+            const lineCount = text === '' ? 0 : text.split(/\r?\n/).length;
+            readerContent.textContent = text;
+            readerMeta.textContent = `已载入 ${lineCount} 行 · 只读 · 当前页面未跳转`;
+          } catch (error) {
+            readerMeta.textContent = '载入失败';
+            readerContent.textContent = `无法在页内读取 ${href}\n${error.message}\n请通过本地 HTTP 服务打开本页。`;
+          }
+        });
+      });
+
+      closeReader.addEventListener('click', () => {
+        reader.hidden = true;
+      });
+
+      applyState();
+    })();
+  </script>
+</body>
+</html>

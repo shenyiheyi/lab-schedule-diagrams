@@ -1,0 +1,1477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>H07 · 命令结果闭环</title>
+  <style>
+    :root {
+      --ink: #12213a;
+      --muted: #617086;
+      --line: #d9e4ef;
+      --line-strong: #b6c7da;
+      --paper: #ffffff;
+      --canvas: #f2f6fa;
+      --navy: #0c203d;
+      --blue: #1769e0;
+      --blue-soft: #eaf3ff;
+      --teal: #087c83;
+      --teal-soft: #e8f8f8;
+      --green: #087a55;
+      --green-soft: #e8f8f1;
+      --orange: #b95708;
+      --orange-soft: #fff3e8;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --purple: #6d45c5;
+      --purple-soft: #f2edff;
+      --shadow: 0 16px 44px rgba(29, 52, 84, .09);
+      --shadow-small: 0 8px 22px rgba(29, 52, 84, .07);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 4%, rgba(23, 105, 224, .11), transparent 27rem),
+        radial-gradient(circle at 89% 17%, rgba(109, 69, 197, .09), transparent 28rem),
+        var(--canvas);
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      line-height: 1.6;
+    }
+
+    a { color: inherit; }
+
+    code {
+      padding: 2px 5px;
+      border-radius: 6px;
+      color: #183d72;
+      background: #edf4fc;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: .9em;
+      overflow-wrap: anywhere;
+    }
+
+    button,
+    a { -webkit-tap-highlight-color: transparent; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 58px max(28px, calc((100vw - 1480px) / 2)) 48px;
+      color: #f8fbff;
+      background:
+        linear-gradient(128deg, rgba(12, 32, 61, .99), rgba(17, 64, 112, .97) 54%, rgba(79, 47, 145, .95));
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -110px;
+      bottom: -205px;
+      width: 540px;
+      height: 540px;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 50%;
+      box-shadow: 0 0 0 72px rgba(255,255,255,.025), 0 0 0 148px rgba(255,255,255,.02);
+      pointer-events: none;
+    }
+
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, .78fr);
+      gap: 40px;
+      align-items: end;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    .eyebrow,
+    .section-kicker,
+    .card-kicker,
+    .band-label {
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .eyebrow { color: #82d7ff; }
+
+    h1 {
+      max-width: 950px;
+      margin: 13px 0 16px;
+      font-size: clamp(38px, 5.2vw, 72px);
+      line-height: 1.06;
+      letter-spacing: -.04em;
+    }
+
+    .hero-lead {
+      max-width: 890px;
+      margin: 0;
+      color: #cfdded;
+      font-size: clamp(16px, 1.7vw, 21px);
+    }
+
+    .hero-facts { display: grid; gap: 10px; }
+
+    .hero-fact {
+      display: grid;
+      grid-template-columns: 82px 1fr;
+      gap: 12px;
+      padding: 13px 15px;
+      border: 1px solid rgba(255,255,255,.13);
+      border-radius: 14px;
+      background: rgba(255,255,255,.075);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+
+    .hero-fact strong { color: #8ee8d5; }
+    .hero-fact span { color: #d9e6f5; }
+
+    .meta {
+      position: relative;
+      z-index: 1;
+      max-width: 1480px;
+      margin: 26px auto 0;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255,255,255,.15);
+      color: #b9cbe0;
+      font-size: 12px;
+    }
+
+    .page-nav {
+      position: sticky;
+      z-index: 30;
+      top: 0;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 11px max(22px, calc((100vw - 1480px) / 2));
+      border-bottom: 1px solid rgba(184, 200, 217, .78);
+      background: rgba(255,255,255,.93);
+      box-shadow: 0 8px 28px rgba(29, 52, 84, .07);
+      backdrop-filter: blur(14px);
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #aab9c9 transparent;
+    }
+
+    .page-nav a,
+    .control-button {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 12px;
+      color: #40526a;
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+
+    .page-nav a:hover,
+    .page-nav a:focus-visible,
+    .control-button:hover,
+    .control-button:focus-visible {
+      border-color: var(--blue);
+      color: var(--blue);
+      outline: none;
+      transform: translateY(-1px);
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 24px;
+      margin: 0 3px;
+      background: var(--line-strong);
+    }
+
+    .page {
+      width: min(1480px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 40px 0 66px;
+    }
+
+    section { scroll-margin-top: 82px; }
+    section + section { margin-top: 54px; }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(280px, .7fr);
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    .section-kicker { color: var(--blue); }
+
+    h2 {
+      margin: 5px 0 0;
+      font-size: clamp(27px, 3vw, 42px);
+      line-height: 1.15;
+      letter-spacing: -.025em;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.35;
+    }
+
+    p { margin: 0; }
+
+    .section-summary {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .scope-grid,
+    .rule-grid,
+    .deviation-grid,
+    .source-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .scope-card,
+    .rule-card,
+    .deviation-card,
+    .source-card,
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .scope-card,
+    .rule-card,
+    .deviation-card,
+    .source-card { padding: 20px; }
+
+    .scope-card p,
+    .rule-card p,
+    .deviation-card p,
+    .source-card p {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .scope-card strong,
+    .rule-card strong,
+    .deviation-card strong,
+    .source-card strong { color: var(--ink); }
+
+    .card-kicker { color: var(--teal); }
+
+    .stop-line {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border: 1px dashed #c2a8ed;
+      border-radius: 14px;
+      color: #563f93;
+      background: #faf7ff;
+      font-size: 13px;
+    }
+
+    .control-panel {
+      position: sticky;
+      z-index: 22;
+      top: 54px;
+      display: grid;
+      gap: 10px;
+      margin-bottom: 18px;
+      padding: 13px 15px;
+      border: 1px solid rgba(184, 200, 217, .85);
+      border-radius: 16px;
+      background: rgba(255,255,255,.95);
+      box-shadow: var(--shadow-small);
+      backdrop-filter: blur(12px);
+    }
+
+    .control-row {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #aab9c9 transparent;
+    }
+
+    .page-nav::-webkit-scrollbar,
+    .control-row::-webkit-scrollbar { height: 4px; }
+
+    .page-nav::-webkit-scrollbar-thumb,
+    .control-row::-webkit-scrollbar-thumb {
+      border-radius: 999px;
+      background: #aab9c9;
+    }
+
+    .control-label {
+      flex: 0 0 54px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .control-button[aria-pressed="true"] {
+      border-color: var(--navy);
+      color: #fff;
+      background: var(--navy);
+    }
+
+    .control-row.protocol .control-button[aria-pressed="true"] {
+      border-color: var(--purple);
+      background: var(--purple);
+    }
+
+    .control-row.fact .control-button[aria-pressed="true"] {
+      border-color: var(--teal);
+      background: var(--teal);
+    }
+
+    .control-status {
+      min-height: 20px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .flow-board { display: grid; gap: 16px; }
+
+    .timeline-band {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: rgba(255,255,255,.8);
+      box-shadow: var(--shadow-small);
+    }
+
+    .band-head {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(90deg, #f8fbff, #f6f2ff);
+    }
+
+    .band-label { color: var(--blue); }
+    .band-head p { color: var(--muted); font-size: 12px; }
+
+    .band-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 34px;
+      padding: 18px;
+    }
+
+    .step-card {
+      position: relative;
+      min-height: 260px;
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: #fff;
+      transition: opacity .2s ease, filter .2s ease, transform .2s ease, box-shadow .2s ease;
+    }
+
+    .step-card:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      top: 50%;
+      right: -28px;
+      color: #88a0ba;
+      font-size: 26px;
+      font-weight: 800;
+      transform: translateY(-50%);
+    }
+
+    .step-top {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .step-number {
+      display: inline-grid;
+      place-items: center;
+      width: 34px;
+      height: 34px;
+      flex: 0 0 34px;
+      border-radius: 11px;
+      color: #fff;
+      background: var(--blue);
+      font-weight: 900;
+    }
+
+    .step-card.resolve .step-number { background: var(--purple); }
+    .step-card.apply .step-number { background: var(--orange); }
+    .step-card.terminal .step-number { background: var(--green); }
+
+    .step-title { flex: 1; }
+    .step-title small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+    .step-card > p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .code-line {
+      margin-top: 12px;
+      padding: 9px 10px;
+      border-left: 3px solid #9cbce6;
+      border-radius: 0 9px 9px 0;
+      color: #465a72;
+      background: #f7faff;
+      font-size: 11px;
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 3px 8px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: #52647a;
+      background: #f8fafc;
+      font-size: 10px;
+      font-weight: 750;
+    }
+
+    .chip.inbox { color: #0b6070; border-color: #b8e1e4; background: var(--teal-soft); }
+    .chip.command { color: #2856ac; border-color: #c4d7fa; background: var(--blue-soft); }
+    .chip.action { color: #9a4a08; border-color: #f2d1b5; background: var(--orange-soft); }
+    .chip.task { color: #5c3da6; border-color: #d9cbf6; background: var(--purple-soft); }
+
+    .protocol-mini {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--line);
+      color: #66778d;
+      font-size: 11px;
+    }
+
+    .protocol-mini b { color: var(--purple); }
+
+    [data-topic].is-stage-muted,
+    [data-protocol].is-protocol-muted {
+      opacity: .25;
+      filter: saturate(.35);
+    }
+
+    [data-protocol].is-protocol-focus,
+    [data-fact].is-fact-focus {
+      position: relative;
+      z-index: 2;
+      opacity: 1;
+      filter: none;
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 3px rgba(109, 69, 197, .15), var(--shadow-small);
+    }
+
+    [data-fact].is-fact-focus {
+      box-shadow: 0 0 0 3px rgba(8, 124, 131, .18), var(--shadow-small);
+    }
+
+    .transaction-note {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      gap: 12px;
+      align-items: center;
+      margin-top: 16px;
+      padding: 13px 16px;
+      border: 1px solid #b9ddcf;
+      border-radius: 14px;
+      color: #185f48;
+      background: var(--green-soft);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .transaction-note span:first-child,
+    .transaction-note span:last-child {
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #fff;
+      background: var(--green);
+      font-size: 10px;
+    }
+
+    .facts-panel { padding: 20px; }
+
+    .fact-track {
+      display: grid;
+      grid-template-columns: 190px 1fr;
+      gap: 16px;
+      align-items: center;
+      min-height: 92px;
+      padding: 15px 0;
+      border-bottom: 1px solid var(--line);
+      transition: .2s ease;
+    }
+
+    .fact-track:last-child { border-bottom: 0; }
+
+    .fact-name {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      font-size: 15px;
+      font-weight: 850;
+    }
+
+    .fact-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 5px var(--teal-soft);
+    }
+
+    .fact-track.command .fact-dot { background: var(--blue); box-shadow: 0 0 0 5px var(--blue-soft); }
+    .fact-track.action .fact-dot { background: var(--orange); box-shadow: 0 0 0 5px var(--orange-soft); }
+    .fact-track.task .fact-dot { background: var(--purple); box-shadow: 0 0 0 5px var(--purple-soft); }
+
+    .state-path {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .state {
+      padding: 6px 9px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: #40536a;
+      background: #f8fafc;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .state.success { color: var(--green); border-color: #b9ddcf; background: var(--green-soft); }
+    .state.failure { color: var(--red); border-color: #f1c4bf; background: var(--red-soft); }
+    .state.retry { color: var(--orange); border-color: #f0cfb0; background: var(--orange-soft); }
+    .path-note { flex-basis: 100%; color: var(--muted); }
+
+    .failure-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .failure-card {
+      padding: 19px;
+      border: 1px solid #f0c5c0;
+      border-radius: 17px;
+      background: linear-gradient(145deg, #fff, var(--red-soft));
+      transition: .2s ease;
+    }
+
+    .failure-card.retry {
+      border-color: #efcfaf;
+      background: linear-gradient(145deg, #fff, var(--orange-soft));
+    }
+
+    .failure-card p { margin-top: 8px; color: var(--muted); font-size: 13px; }
+    .failure-flow { margin-top: 12px; color: #6c5260; font-size: 12px; font-weight: 750; }
+
+    .protocol-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .protocol-card {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 17px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+      transition: .2s ease;
+    }
+
+    .protocol-code {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      min-height: 110px;
+      border-radius: 15px;
+      color: #fff;
+      background: linear-gradient(145deg, var(--navy), var(--purple));
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 24px;
+      font-weight: 900;
+      text-align: center;
+    }
+
+    .protocol-code small {
+      margin-top: 4px;
+      color: #d9d1f4;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 10px;
+      font-weight: 650;
+    }
+
+    .protocol-body p { margin-top: 7px; color: var(--muted); font-size: 13px; }
+
+    .lens-path {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .lens-part {
+      padding: 8px;
+      border-radius: 10px;
+      color: #4c5f76;
+      background: #f5f8fc;
+      font-size: 10px;
+    }
+
+    .lens-part strong { display: block; margin-bottom: 2px; color: var(--ink); }
+
+    .detail-link {
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 16px;
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .detail-link:hover { text-decoration: underline; }
+
+    .rule-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .rule-no {
+      display: inline-grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      margin-bottom: 12px;
+      border-radius: 9px;
+      color: var(--blue);
+      background: var(--blue-soft);
+      font-weight: 900;
+    }
+
+    .deviation-card.warning { border-color: #ecc9aa; background: #fffaf5; }
+    .deviation-card.conflict { border-color: #efbdb7; background: #fff8f7; }
+    .deviation-card.resolved { border-color: #b8decf; background: #f7fdfa; }
+
+    .status-tag {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: #72501d;
+      background: #fce8ca;
+      font-size: 10px;
+      font-weight: 850;
+    }
+
+    .conflict .status-tag { color: var(--red); background: var(--red-soft); }
+    .resolved .status-tag { color: var(--green); background: var(--green-soft); }
+
+    .source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .source-list {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .source-list a {
+      display: block;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: #34506f;
+      background: #f8fafc;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+
+    .source-list a:hover { border-color: var(--blue); color: var(--blue); }
+
+    .source-list a[data-read-source] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .source-list a[data-read-source]::after {
+      content: "页内阅读";
+      padding: 3px 7px;
+      border-radius: 999px;
+      color: var(--teal);
+      background: var(--teal-soft);
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .source-list a.is-reading {
+      border-color: var(--teal);
+      color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(8, 124, 131, .12);
+    }
+
+    .source-reader {
+      margin-top: 16px;
+      overflow: hidden;
+      border: 1px solid #bdd8dd;
+      border-radius: 18px;
+      background: #f8fcfd;
+      box-shadow: var(--shadow-small);
+      scroll-margin-top: 160px;
+    }
+
+    .source-reader[hidden] { display: none; }
+
+    .source-reader-head {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 15px 17px;
+      border-bottom: 1px solid #d4e5e8;
+      background: #edf8f9;
+    }
+
+    .source-reader-title {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .source-reader-title strong { font-size: 14px; }
+
+    .source-reader-path {
+      color: #4c6972;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .source-reader-close {
+      flex: 0 0 auto;
+      border: 1px solid #bdd8dd;
+      border-radius: 999px;
+      padding: 5px 10px;
+      color: #335c65;
+      background: #fff;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .source-reader-close:hover,
+    .source-reader-close:focus-visible {
+      border-color: var(--teal);
+      color: var(--teal);
+      outline: none;
+    }
+
+    .source-reader-status {
+      padding: 8px 17px;
+      border-bottom: 1px solid #dcebed;
+      color: var(--muted);
+      background: #fff;
+      font-size: 11px;
+    }
+
+    .source-reader-pre {
+      max-height: min(62vh, 720px);
+      margin: 0;
+      padding: 18px;
+      overflow: auto;
+      color: #d7e6f7;
+      background: #102038;
+      line-height: 1.62;
+      tab-size: 4;
+      white-space: pre;
+    }
+
+    .source-reader-content {
+      padding: 0;
+      color: inherit;
+      background: transparent;
+      font-size: 12px;
+    }
+
+    .footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    @media (max-width: 1100px) {
+      .hero-grid,
+      .section-head { grid-template-columns: 1fr; }
+      .scope-grid,
+      .rule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .band-grid { gap: 26px; }
+      .step-card:not(:last-child)::after { right: -22px; }
+      .control-panel { top: 52px; }
+    }
+
+    @media (max-width: 820px) {
+      .hero { padding: 42px 22px 36px; }
+      .hero-grid { gap: 26px; }
+      .page { width: min(100% - 24px, 1480px); padding-top: 24px; }
+      .page-nav { padding-inline: 12px; }
+      .control-panel { position: static; }
+      .scope-grid,
+      .rule-grid,
+      .deviation-grid,
+      .source-grid,
+      .protocol-grid,
+      .failure-grid { grid-template-columns: 1fr; }
+      .band-head { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .band-grid { grid-template-columns: 1fr; gap: 30px; }
+      .step-card { min-height: 0; }
+      .step-card:not(:last-child)::after {
+        content: "↓";
+        top: auto;
+        right: 50%;
+        bottom: -29px;
+        transform: translateX(50%);
+      }
+      .fact-track { grid-template-columns: 1fr; gap: 9px; }
+      .protocol-card { grid-template-columns: 86px 1fr; }
+      .protocol-code { min-height: 90px; font-size: 19px; }
+      .lens-path { grid-template-columns: 1fr; }
+      .transaction-note { grid-template-columns: 1fr; }
+      .transaction-note span { justify-self: start; }
+    }
+
+    @media (max-width: 520px) {
+      h1 { font-size: 38px; }
+      .hero-fact { grid-template-columns: 1fr; gap: 2px; }
+      .protocol-card { grid-template-columns: 1fr; }
+      .protocol-code { min-height: 72px; }
+      .scope-card,
+      .rule-card,
+      .deviation-card,
+      .source-card,
+      .step-card { padding: 16px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .hero { padding: 28px; }
+      .page-nav,
+      .control-panel { display: none; }
+      .page { width: 100%; padding: 24px 0; }
+      section { break-inside: avoid; }
+      [data-topic],
+      [data-protocol],
+      [data-fact] { opacity: 1 !important; filter: none !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero" id="top">
+    <div class="hero-grid">
+      <div>
+        <div class="eyebrow">Schedule visualization · H07</div>
+        <h1>命令结果闭环</h1>
+        <p class="hero-lead">一条设备结果从 Rabbit 入站开始，经过协议适配、Inbox claim、命令定位、聚合加载与结果应用，最终同时收口命令、动作、任务事实和 Inbox 消费事实。</p>
+      </div>
+      <div class="hero-facts" aria-label="页面阅读提示">
+        <div class="hero-fact"><strong>主线</strong><span>按三段编号从左向右读：0–2、3–5、6–8。</span></div>
+        <div class="hero-fact"><strong>事实</strong><span>四条轨分别回答 Inbox、命令、动作、任务与样品发生了什么。</span></div>
+        <div class="hero-fact"><strong>透镜</strong><span>选择协议，只突出它的 resolver、applier 与业务副作用。</span></div>
+      </div>
+    </div>
+    <div class="meta">依据 2026-07-15 最新代码取证 · 当前实现优先 · H08/H09/H12 专项保持边界</div>
+  </header>
+
+  <nav class="page-nav" aria-label="页面导航">
+    <a href="#scope">范围</a>
+    <a href="#current-flow">0–8 主链</a>
+    <a href="#states">事实与失败</a>
+    <a href="#protocols">协议透镜</a>
+    <a href="#design-rules">设计规则</a>
+    <a href="#deviations">当前偏差</a>
+    <a href="#sources">来源</a>
+    <span class="nav-divider" aria-hidden="true"></span>
+    <a href="schedule-06-claim-command-execution.html">← H06</a>
+    <a href="schedule-00-overview.html">H00 总览</a>
+    <a href="schedule-08-runtime-gate-alarm.html">H08 →</a>
+  </nav>
+
+  <main class="page">
+    <section id="scope">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Scope</div>
+          <h2>这页只回答“结果如何变成事实”</h2>
+        </div>
+        <p class="section-summary">入口是 control 已接收到的设备回报；出口是 base 已落库的业务事实和 Inbox terminal。命令如何领取与下发见 H06。</p>
+      </div>
+      <div class="scope-grid">
+        <article class="scope-card">
+          <div class="card-kicker">Starts at</div>
+          <h3>设备回报入站</h3>
+          <p><code>InstrumentReceiveConsumer</code> 将消息交给协议 handler；control 只做协议适配，业务闭环归 base。</p>
+        </article>
+        <article class="scope-card">
+          <div class="card-kicker">Ends at</div>
+          <h3>业务事实 + Inbox terminal</h3>
+          <p>设备业务成功或明确失败都可能被平台成功消费，因此合法失败事实对应的 Inbox 仍是 <code>PROCESSED</code>。</p>
+        </article>
+        <article class="scope-card">
+          <div class="card-kicker">Boundaries</div>
+          <h3>不在本页展开</h3>
+          <p>runtime/latest/alarm 归 <a href="schedule-08-runtime-gate-alarm.html">H08</a>，DEAD 与人工恢复归 H09，清洗回流资源归 H12；本页只保留交接线。</p>
+        </article>
+      </div>
+      <div class="stop-line"><strong>前后关系：</strong>H06 停在“设备业务结果尚未回写”；H07 到 Inbox terminal 为止，不把 broker confirm 当作设备成功。</div>
+    </section>
+
+    <section id="current-flow">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Current flow</div>
+          <h2>三段主链：0 → 8</h2>
+        </div>
+        <p class="section-summary">阶段筛选用于压低无关节点；事实与协议选择可叠加。所有步骤编号均在段内从左向右阅读，窄屏自动改为向下阅读。</p>
+      </div>
+
+      <div class="control-panel" aria-label="流程交互控制">
+        <div class="control-row stage">
+          <span class="control-label">阶段</span>
+          <button class="control-button" type="button" data-mode="all" aria-pressed="true">全部</button>
+          <button class="control-button" type="button" data-mode="inbound" aria-pressed="false">入站</button>
+          <button class="control-button" type="button" data-mode="resolve" aria-pressed="false">解析</button>
+          <button class="control-button" type="button" data-mode="apply" aria-pressed="false">应用</button>
+          <button class="control-button" type="button" data-mode="terminal" aria-pressed="false">终态</button>
+          <button class="control-button" type="button" data-mode="failure" aria-pressed="false">失败</button>
+        </div>
+        <div class="control-row fact">
+          <span class="control-label">事实</span>
+          <button class="control-button" type="button" data-fact-mode="inbox" aria-pressed="false">Inbox</button>
+          <button class="control-button" type="button" data-fact-mode="command" aria-pressed="false">Command</button>
+          <button class="control-button" type="button" data-fact-mode="action" aria-pressed="false">Item &amp; Action</button>
+          <button class="control-button" type="button" data-fact-mode="task" aria-pressed="false">Task &amp; Sample</button>
+        </div>
+        <div class="control-row protocol">
+          <span class="control-label">协议</span>
+          <button class="control-button" type="button" data-protocol-mode="all" aria-pressed="true">全部</button>
+          <button class="control-button" type="button" data-protocol-mode="4006" aria-pressed="false">4006</button>
+          <button class="control-button" type="button" data-protocol-mode="4002" aria-pressed="false">4002</button>
+          <button class="control-button" type="button" data-protocol-mode="4008" aria-pressed="false">4008</button>
+          <button class="control-button" type="button" data-protocol-mode="1005-1006" aria-pressed="false">1005/1006</button>
+          <button class="control-button" type="button" data-protocol-mode="2003" aria-pressed="false">2003</button>
+          <button class="control-button" type="button" data-protocol-mode="2004" aria-pressed="false">2004</button>
+          <button class="control-button" type="button" data-protocol-mode="2007" aria-pressed="false">2007</button>
+        </div>
+        <div class="control-status" id="control-status" aria-live="polite">当前：全部阶段 · 全部协议 · 未选择事实轨</div>
+      </div>
+
+      <div class="flow-board">
+        <article class="timeline-band">
+          <div class="band-head"><div class="band-label">01 · Inbound · 0–2</div><p>消息从设备进入 base 的幂等消费边界</p></div>
+          <div class="band-grid">
+            <article class="step-card" id="rabbit-inbound" data-sequence="0" data-topic="inbound" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="inbox">
+              <div class="step-top"><span class="step-number">0</span><div class="step-title"><h3>Rabbit 入站</h3><small>control consumer</small></div></div>
+              <p><code>InstrumentReceiveConsumer</code> 消费设备回报，按协议码路由到对应 handler。</p>
+              <div class="code-line">设备消息 → 协议 handler；这里尚未决定业务命令终态。</div>
+              <div class="chip-row"><span class="chip inbox">messageId</span><span class="chip inbox">raw payload</span></div>
+              <div class="protocol-mini"><b>4006/4002/4008/1005/1006/2003/2004</b> 有入站结果；当前未见 2007 入站注册。</div>
+            </article>
+
+            <article class="step-card" id="protocol-adapter" data-sequence="1" data-topic="inbound" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="inbox command">
+              <div class="step-top"><span class="step-number">1</span><div class="step-title"><h3>control 协议适配</h3><small>report result DTO</small></div></div>
+              <p><code>AbstractScheduleReportHandler</code> 先做协议门禁：合法事实转换成统一 <code>ScheduleCommandResultDto</code> 上报 base；fatal 畸形报文只进入 inbound-failures。</p>
+              <div class="code-line">合法 payload → command result；fatal → audit + FAILED_CONSUMED</div>
+              <div class="chip-row"><span class="chip inbox">Inbox key</span><span class="chip command">business key</span></div>
+              <div class="protocol-mini">适配层不直接修改任务、动作或命令。</div>
+            </article>
+
+            <article class="step-card" id="inbox-claim" data-sequence="2" data-topic="inbound failure" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="inbox">
+              <div class="step-top"><span class="step-number">2</span><div class="step-title"><h3>Inbox claim</h3><small>messageId idempotency</small></div></div>
+              <p><code>ScheduleCommandDeviceResultHandler</code> 先按 <code>messageId</code> claim；重复终态消息直接按幂等语义返回。</p>
+              <div class="code-line">RECEIVED / RETRYABLE_FAILED → PROCESSING</div>
+              <div class="chip-row"><span class="chip inbox">RECEIVED</span><span class="chip inbox">PROCESSING</span></div>
+              <div class="protocol-mini">claim 成功后才进入业务结果事务。</div>
+            </article>
+          </div>
+        </article>
+
+        <article class="timeline-band">
+          <div class="band-head"><div class="band-label">02 · Resolve &amp; apply · 3–5</div><p>唯一定位父命令，加载聚合，再按 commandType + commandCode 分发</p></div>
+          <div class="band-grid">
+            <article class="step-card resolve" id="resolver" data-sequence="3" data-topic="resolve failure" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="command inbox">
+              <div class="step-top"><span class="step-number">3</span><div class="step-title"><h3>Resolver 唯一定位</h3><small>protocol business key</small></div></div>
+              <p><code>CommandResultResolverRegistry</code> 选中唯一 resolver，以设备任务号、样品号或补传业务键定位父命令。</p>
+              <div class="code-line">找不到、候选歧义或字段非法 → 匹配审计，无业务副作用</div>
+              <div class="chip-row"><span class="chip command">commandId</span><span class="chip inbox">deterministic</span></div>
+              <div class="protocol-mini"><b>2004</b> 只按合法结果集合与命令明细业务键唯一匹配 2002；空结果不做弱候选推断。</div>
+            </article>
+
+            <article class="step-card resolve" id="aggregate" data-sequence="4" data-topic="resolve" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="command action task">
+              <div class="step-top"><span class="step-number">4</span><div class="step-title"><h3>绑定上下文 / 加载聚合</h3><small>command + items + actions</small></div></div>
+              <p><code>ScheduleCommandResultProcessor</code> 绑定 <code>command_id</code>；<code>CommandResultAggregateLoader</code> 加载命令、明细、动作、任务项与样品上下文。</p>
+              <div class="code-line">一次加载，为后续 applier 提供一致快照。</div>
+              <div class="chip-row"><span class="chip command">Command</span><span class="chip action">Items &amp; Actions</span><span class="chip task">Task context</span></div>
+              <div class="protocol-mini">4006 只需父命令；明细协议需要更完整聚合。</div>
+            </article>
+
+            <article class="step-card apply" id="applier" data-sequence="5" data-topic="apply failure" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="command action task">
+              <div class="step-top"><span class="step-number">5</span><div class="step-title"><h3>ResultApplier 分发</h3><small>commandType + commandCode</small></div></div>
+              <p><code>CommandResultDispatcher</code> 以 <code>ResultApplierKey</code> 找到协议实现；applier 只表达该协议的事实与副作用。</p>
+              <div class="code-line">4006 / ADS / WASH / dispense / analysis / resend</div>
+              <div class="chip-row"><span class="chip command">terminal intent</span><span class="chip action">action impact</span><span class="chip task">task impact</span></div>
+              <div class="protocol-mini">协议差异集中在这里，不复制公共消费链。</div>
+            </article>
+          </div>
+        </article>
+
+        <article class="timeline-band">
+          <div class="band-head"><div class="band-label">03 · Facts &amp; terminal · 6–8</div><p>落下协议事实，经终态保护收口，并与 Inbox 同事务提交</p></div>
+          <div class="band-grid">
+            <article class="step-card apply" id="fact-write" data-sequence="6" data-topic="apply terminal" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="command action task">
+              <div class="step-top"><span class="step-number">6</span><div class="step-title"><h3>业务事实写入</h3><small>result facts</small></div></div>
+              <p>更新父命令、命令明细、动作结果、任务项和样品。覆盖型协议在“结果齐全”前保持等待，不提前闭合。</p>
+              <div class="code-line">明确设备失败也是合法业务事实，不等于平台消费失败。</div>
+              <div class="chip-row"><span class="chip command">Command / Item</span><span class="chip action">Action</span><span class="chip task">TaskItem / Sample</span></div>
+              <div class="protocol-mini"><b>1005/1006、2003</b> 依赖覆盖完成；4002/4008 采用各自失败规则。</div>
+            </article>
+
+            <article class="step-card terminal" id="finalizer" data-sequence="7" data-topic="terminal" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="command action task">
+              <div class="step-top"><span class="step-number">7</span><div class="step-title"><h3>Finalizer 统一收口</h3><small>terminal guard</small></div></div>
+              <p><code>CommandResultOutcomeFinalizer</code> 应用结果意图；终态守卫允许显式设备结果纠正 <code>RABBIT_FAILED/TIMEOUT</code>，其余已终态保持幂等。</p>
+              <div class="code-line">late explicit result → 可纠正传输/超时失败；稳定终态 → no-op</div>
+              <div class="chip-row"><span class="chip command">SUCCEEDED / FAILED</span><span class="chip action">guarded terminal</span></div>
+              <div class="protocol-mini">避免晚到结果把已经稳定闭合的命令反复改写。</div>
+            </article>
+
+            <article class="step-card terminal" id="inbox-terminal" data-sequence="8" data-topic="terminal failure" data-protocol="4006 4002 4008 1005-1006 2003 2004" data-fact="inbox">
+              <div class="step-top"><span class="step-number">8</span><div class="step-title"><h3>Inbox terminal</h3><small>consumption outcome</small></div></div>
+              <p>业务事务成功时写 <code>PROCESSED</code>；确定性坏消息由独立失败事务写 <code>FAILED_CONSUMED</code>；临时异常写 <code>RETRYABLE_FAILED</code>。</p>
+              <div class="code-line">业务失败 ≠ 消费失败；两个维度必须分别观察。</div>
+              <div class="chip-row"><span class="chip inbox">PROCESSED</span><span class="chip inbox">FAILED_CONSUMED</span><span class="chip inbox">RETRYABLE_FAILED</span></div>
+              <div class="protocol-mini">OUTCOME_UNKNOWN / DEAD 的恢复机制交给 H09。</div>
+            </article>
+          </div>
+        </article>
+      </div>
+
+      <div class="transaction-note">
+        <span>BEGIN</span>
+        <div>命令、明细、动作、任务/样品事实 <strong>与 Inbox PROCESSED 在同一结果事务中提交</strong></div>
+        <span>COMMIT</span>
+      </div>
+    </section>
+
+    <section id="states">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Facts &amp; failure</div>
+          <h2>四条事实轨，不混淆两类失败</h2>
+        </div>
+        <p class="section-summary">事实轨始终显示。点击顶部事实按钮可高亮相关步骤；再次点击同一按钮可取消高亮。</p>
+      </div>
+
+      <div class="panel facts-panel">
+        <article class="fact-track" data-fact="inbox">
+          <div class="fact-name"><span class="fact-dot"></span>Inbox</div>
+          <div class="state-path">
+            <span class="state">RECEIVED</span><span>→</span><span class="state">PROCESSING</span><span>→</span><span class="state success">PROCESSED</span>
+            <span>/</span><span class="state failure">FAILED_CONSUMED</span><span>/</span><span class="state retry">RETRYABLE_FAILED</span><span>→</span><span class="state">OUTCOME_UNKNOWN</span><span>/</span><span class="state failure">DEAD</span>
+            <span class="path-note">表达“平台如何消费消息”，不表达设备业务是否成功。</span>
+          </div>
+        </article>
+        <article class="fact-track command" data-fact="command">
+          <div class="fact-name"><span class="fact-dot"></span>Command</div>
+          <div class="state-path">
+            <span class="state">SENT / RABBIT_FAILED / TIMEOUT</span><span>→</span><span class="state success">SUCCEEDED</span><span>/</span><span class="state failure">FAILED</span>
+            <span class="path-note">显式设备结果可以纠正传输失败或超时；其他稳定终态保持幂等。</span>
+          </div>
+        </article>
+        <article class="fact-track action" data-fact="action">
+          <div class="fact-name"><span class="fact-dot"></span>Item &amp; Action</div>
+          <div class="state-path">
+            <span class="state">命令明细待覆盖</span><span>→</span><span class="state success">SUCCESS / VOID</span><span>/</span><span class="state failure">FAILED</span>
+            <span class="path-note">覆盖齐全后才闭合 DISPENSE/ANALYSIS；4002 与 WASH_ACCEPT 有整体失败语义。</span>
+          </div>
+        </article>
+        <article class="fact-track task" data-fact="task">
+          <div class="fact-name"><span class="fact-dot"></span>Task &amp; Sample</div>
+          <div class="state-path">
+            <span class="state">任务项 / 样品执行中</span><span>→</span><span class="state success">完成</span><span>/</span><span class="state failure">暂停 / 失败影响</span>
+            <span class="path-note">2003 可完成任务项和样品；当前同步器没有自动完成父 <code>t_task</code>。</span>
+          </div>
+        </article>
+      </div>
+
+      <div class="failure-grid">
+        <article class="failure-card" data-topic="failure" data-fact="inbox command action task">
+          <h3>畸形或匹配失败：只审计并消费</h3>
+          <p>字段非法、业务键缺失、匹配不到或候选歧义会回滚原业务事务，再由独立事务写协议/匹配审计并闭合 Inbox；不修改命令、动作或任务。结构与字段合法且唯一匹配的数量偏差不属于畸形，仍按业务失败处理。</p>
+          <div class="failure-flow">ROLLBACK 业务事务 → 独立审计事务 → Inbox FAILED_CONSUMED</div>
+        </article>
+        <article class="failure-card retry" data-topic="failure" data-fact="inbox">
+          <h3>平台临时异常：保留自动重试</h3>
+          <p>数据库、事务或依赖临时故障不会伪装成确定性业务失败；Inbox 写 <code>RETRYABLE_FAILED</code> 后继续抛出，由后台重试。耗尽后的 DEAD/恢复边界见 H09。</p>
+          <div class="failure-flow">RETRYABLE_FAILED → retry → PROCESSED / FAILED_CONSUMED / DEAD</div>
+        </article>
+      </div>
+    </section>
+
+    <section id="protocols">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Protocol lenses</div>
+          <h2>七类协议只改变中段与事实副作用</h2>
+        </div>
+        <p class="section-summary">公共入站、claim 与终态框架不重复。每张卡按“定位 → 应用 → 影响”阅读。</p>
+      </div>
+
+      <div class="protocol-grid">
+        <article class="protocol-card" data-protocol="4006" data-fact="command">
+          <div class="protocol-code">4006<small>ADS 任务号</small></div>
+          <div class="protocol-body">
+            <h3>只写过程号，不闭合父命令</h3>
+            <p>合法回报只回填 <code>adsTaskCode</code>，继续等待 4002 最终结果；协议非法不推进终态。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>父命令业务键</div><div class="lens-part"><strong>Applier</strong>ADS task code</div><div class="lens-part"><strong>影响</strong>Command 字段</div></div>
+          </div>
+        </article>
+
+        <article class="protocol-card" data-protocol="4002" data-fact="command action task">
+          <div class="protocol-code">4002<small>ADS 最终结果</small></div>
+          <div class="protocol-body">
+            <h3>父命令失败，动作逐项落事实</h3>
+            <p>合法明细按 <code>subCode + fromDeviceCode + toDeviceCode</code> 路径集合唯一匹配；任一显式失败使父命令失败并暂停任务，但 <code>result=1</code> 动作仍成功、<code>result=2</code> 动作才失败，畸形或不唯一只审计。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>item path set</div><div class="lens-part"><strong>Applier</strong>ADS result</div><div class="lens-part"><strong>影响</strong>Command / Action / Task</div></div>
+          </div>
+        </article>
+
+        <article class="protocol-card" data-protocol="4008" data-fact="command action task">
+          <div class="protocol-code">4008<small>清洗结果</small></div>
+          <div class="protocol-body">
+            <h3>按 WASH_ACCEPT / WASH_RETURN 分叉</h3>
+            <p><code>WASH_ACCEPT</code> 影响 WASH_IN，失败可暂停任务；后台 <code>WASH_RETURN</code> 不反向暂停已结束任务。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>wash context</div><div class="lens-part"><strong>Applier</strong>按子类型分派</div><div class="lens-part"><strong>影响</strong>任务链 / 后台链</div></div>
+          </div>
+        </article>
+
+        <article class="protocol-card" data-protocol="1005-1006" data-fact="command action task">
+          <div class="protocol-code">1005<br>1006<small>分液 / 作废</small></div>
+          <div class="protocol-body">
+            <h3>覆盖完整才闭合瓶级 DISPENSE</h3>
+            <p>写入子样 <code>SUCCESS/VOID</code> 事实，不反向改变已成功的 1002。当前全部 VOID 仍算覆盖完成。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>sample / bottle</div><div class="lens-part"><strong>Applier</strong>coverage merge</div><div class="lens-part"><strong>影响</strong>Items / DISPENSE</div></div>
+          </div>
+        </article>
+
+        <article class="protocol-card" data-protocol="2003" data-fact="command action task">
+          <div class="protocol-code">2003<small>分析结果</small></div>
+          <div class="protocol-body">
+            <h3>按子样 + 因素覆盖闭合</h3>
+            <p>以 <code>subSampleNo + factorNo</code> 覆盖；齐全后可关闭 2001、分析动作、任务项和样品，但当前不自动完成父任务。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>analysis command</div><div class="lens-part"><strong>Applier</strong>factor coverage</div><div class="lens-part"><strong>影响</strong>Action / TaskItem / Sample</div></div>
+          </div>
+        </article>
+
+        <article class="protocol-card" data-protocol="2004" data-fact="command">
+          <div class="protocol-code">2004<small>分析补传结果</small></div>
+          <div class="protocol-body">
+            <h3>只按合法结果集合唯一匹配</h3>
+            <p>合法条目可写结果事实；只有其业务键集合唯一匹配人工 2002 时才闭合补传命令。空结果或全无合法条目只审计，2002 保持原状态。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>valid result key set</div><div class="lens-part"><strong>Applier</strong>resend result</div><div class="lens-part"><strong>影响</strong>结果事实 / 人工 Command</div></div>
+          </div>
+        </article>
+
+        <article class="protocol-card" data-protocol="2007" data-fact="command">
+          <div class="protocol-code">2007<small>取消补传</small></div>
+          <div class="protocol-body">
+            <h3>当前存在 spec / 代码闭环冲突</h3>
+            <p>04 spec 声称发送成功即闭合；当前发送结果 handler 对非 1002 只推进 SENT，设备结果 handler 也未注册 2007 入站。</p>
+            <div class="lens-path"><div class="lens-part"><strong>Resolver</strong>当前无入站</div><div class="lens-part"><strong>Applier</strong>当前无注册</div><div class="lens-part"><strong>影响</strong>可能停在 SENT</div></div>
+          </div>
+        </article>
+      </div>
+
+      <a class="detail-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/diagrams/2026-07-13-protocol-result-impact.html">打开逐协议结果影响详表 →</a>
+    </section>
+
+    <section id="design-rules">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Design rules</div>
+          <h2>闭环不变量</h2>
+        </div>
+        <p class="section-summary">这些规则决定页面如何区分消费、业务、覆盖和终态，不随单个协议卡的展示方式改变。</p>
+      </div>
+      <div class="rule-grid">
+        <article class="rule-card"><span class="rule-no">1</span><h3>messageId 先 claim</h3><p>Inbox 是入站幂等入口；业务定位不能绕开消息消费状态。</p></article>
+        <article class="rule-card"><span class="rule-no">2</span><h3>resolver 必须唯一</h3><p>找不到和歧义都属于确定性错误，不能猜选父命令。</p></article>
+        <article class="rule-card"><span class="rule-no">3</span><h3>业务失败可被成功消费</h3><p>明确设备失败已经合法落库时，Inbox 应为 <code>PROCESSED</code>。</p></article>
+        <article class="rule-card"><span class="rule-no">4</span><h3>事实与 PROCESSED 原子</h3><p>业务事实和成功消费状态必须在同一结果事务内提交。</p></article>
+        <article class="rule-card"><span class="rule-no">5</span><h3>覆盖未齐不抢跑</h3><p>1005/1006 与 2003 在覆盖完整前保持等待。</p></article>
+        <article class="rule-card"><span class="rule-no">6</span><h3>终态守卫允许有限纠正</h3><p>晚到显式结果可纠正 <code>RABBIT_FAILED/TIMEOUT</code>，不任意覆盖稳定终态。</p></article>
+        <article class="rule-card"><span class="rule-no">7</span><h3>失败事务分型</h3><p>确定性错误独立消费；临时异常保留重试，不互相伪装。</p></article>
+        <article class="rule-card"><span class="rule-no">8</span><h3>协议副作用有边界</h3><p>后台 WASH_RETURN、人工补传与主任务链不能共用暂停语义。</p></article>
+      </div>
+    </section>
+
+    <section id="deviations">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Current deviations</div>
+          <h2>当前代码与设计材料的差异</h2>
+        </div>
+        <p class="section-summary">本页据实展示差异，不在文档任务中顺手修改业务逻辑。</p>
+      </div>
+      <div class="deviation-grid">
+        <article class="deviation-card warning">
+          <span class="status-tag">实现缺口</span>
+          <h3>2003 未自动完成父任务</h3>
+          <p><code>AnalysisResultTaskCompletionSynchronizer</code> 会收口任务项与样品；当前取证未看到父 <code>t_task</code> 自动完成。</p>
+        </article>
+        <article class="deviation-card conflict" data-protocol="2007" data-fact="command">
+          <span class="status-tag">spec / 代码冲突</span>
+          <h3>2007 没有自然终态入口</h3>
+          <p><code>ScheduleCommandSendResultHandler</code> 只对 1002 在发送成功后直接闭合；2007 进入 SENT，且设备结果 handler 无 2007 注册。</p>
+        </article>
+        <article class="deviation-card resolved" data-protocol="2004" data-fact="command">
+          <span class="status-tag">spec 已裁决 · 代码草案待验收</span>
+          <h3>2004 空结果禁止弱候选失败闭合</h3>
+          <p>空结果或全无合法条目只写审计并闭合 Inbox，不再按同仪器唯一在途 2002 猜测关联；人工补传命令继续等待合法 2004 或既有超时闭环。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">Sources</div>
+          <h2>代码与设计依据</h2>
+        </div>
+        <p class="section-summary">页面链接均指向仓库内当前文件，无在线依赖。</p>
+      </div>
+      <div class="source-grid">
+        <article class="source-card">
+          <h3>当前 Java 主链</h3>
+          <ul class="source-list">
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-control-service/src/main/java/com/py/lab/control/mq/consumer/InstrumentReceiveConsumer.java">InstrumentReceiveConsumer.java</a></li>
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-control-service/src/main/java/com/py/lab/control/mq/handler/AbstractScheduleReportHandler.java">AbstractScheduleReportHandler.java</a></li>
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/ScheduleCommandDeviceResultHandler.java">ScheduleCommandDeviceResultHandler.java</a></li>
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/ScheduleCommandResultProcessor.java">ScheduleCommandResultProcessor.java</a></li>
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/CommandResultResolverRegistry.java">CommandResultResolverRegistry.java</a></li>
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/CommandResultOutcomeFinalizer.java">CommandResultOutcomeFinalizer.java</a></li>
+          </ul>
+        </article>
+        <article class="source-card">
+          <h3>协议、设计与相邻页面</h3>
+          <ul class="source-list">
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-04-action-communication-design.md">simulation-schedule-04-action-communication-design.md</a></li>
+            <li><a data-read-source href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/2026-07-15-malformed-inbound-protocol-handling-design.md">2026-07-15-malformed-inbound-protocol-handling-design.md</a></li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/diagrams/2026-07-13-protocol-result-impact.html">逐协议结果影响详表</a></li>
+            <li><a href="schedule-06-claim-command-execution.html">H06 · Claim 与命令执行</a></li>
+            <li><a href="schedule-08-runtime-gate-alarm.html">H08 · Runtime gate 与报警</a></li>
+            <li><a href="schedule-00-overview.html">H00 · 调度全景总览</a></li>
+          </ul>
+          <p>本页协议边界以 04 spec 和 2026-07-15 畸形入站协议裁决为准；相关 Java 仍是待用户确认的未提交草案。</p>
+        </article>
+      </div>
+      <article class="source-reader" id="source-reader" aria-labelledby="source-reader-name" aria-live="polite" hidden>
+        <div class="source-reader-head">
+          <div class="source-reader-title">
+            <strong id="source-reader-name">文件阅读器</strong>
+            <span class="source-reader-path" id="source-reader-path"></span>
+          </div>
+          <button class="source-reader-close" id="source-reader-close" type="button">关闭阅读</button>
+        </div>
+        <div class="source-reader-status" id="source-reader-status">选择上方 Java 或 Markdown 文件后在这里阅读。</div>
+        <pre class="source-reader-pre" tabindex="0"><code class="source-reader-content" id="source-reader-content"></code></pre>
+      </article>
+    </section>
+
+    <footer class="footer">H07 · Schedule command result closure · 2026-07-15</footer>
+  </main>
+
+  <script>
+    (() => {
+      const stageButtons = [...document.querySelectorAll('[data-mode]')];
+      const factButtons = [...document.querySelectorAll('[data-fact-mode]')];
+      const protocolButtons = [...document.querySelectorAll('[data-protocol-mode]')];
+      const topicNodes = [...document.querySelectorAll('[data-topic]')];
+      const factNodes = [...document.querySelectorAll('[data-fact]')];
+      const protocolNodes = [...document.querySelectorAll('[data-protocol]')];
+      const status = document.getElementById('control-status');
+      const sourceLinks = [...document.querySelectorAll('[data-read-source]')];
+      const sourceReader = document.getElementById('source-reader');
+      const sourceReaderName = document.getElementById('source-reader-name');
+      const sourceReaderPath = document.getElementById('source-reader-path');
+      const sourceReaderStatus = document.getElementById('source-reader-status');
+      const sourceReaderContent = document.getElementById('source-reader-content');
+      const sourceReaderClose = document.getElementById('source-reader-close');
+      let stageMode = 'all';
+      let factMode = null;
+      let protocolMode = 'all';
+      let sourceRequestId = 0;
+      let lastSourceLink = null;
+
+      const tokens = (value) => (value || '').split(/\s+/).filter(Boolean);
+
+      function update() {
+        topicNodes.forEach((node) => {
+          const matches = stageMode === 'all' || tokens(node.dataset.topic).includes(stageMode);
+          node.classList.toggle('is-stage-muted', !matches);
+        });
+
+        factNodes.forEach((node) => {
+          const matches = factMode && tokens(node.dataset.fact).includes(factMode);
+          node.classList.toggle('is-fact-focus', Boolean(matches));
+        });
+
+        protocolNodes.forEach((node) => {
+          const matches = protocolMode === 'all' || tokens(node.dataset.protocol).includes(protocolMode);
+          node.classList.toggle('is-protocol-focus', protocolMode !== 'all' && matches);
+          node.classList.toggle('is-protocol-muted', protocolMode !== 'all' && !matches);
+        });
+
+        const factText = factMode ? `事实 ${factMode}` : '未选择事实轨';
+        status.textContent = `当前：阶段 ${stageMode} · 协议 ${protocolMode} · ${factText}`;
+      }
+
+      function selectExclusive(buttons, selected, attribute) {
+        buttons.forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset[attribute] === selected));
+        });
+      }
+
+      stageButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          stageMode = button.dataset.mode;
+          selectExclusive(stageButtons, stageMode, 'mode');
+          update();
+        });
+      });
+
+      protocolButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          protocolMode = button.dataset.protocolMode;
+          selectExclusive(protocolButtons, protocolMode, 'protocolMode');
+          update();
+        });
+      });
+
+      factButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          factMode = factMode === button.dataset.factMode ? null : button.dataset.factMode;
+          factButtons.forEach((item) => {
+            item.setAttribute('aria-pressed', String(item.dataset.factMode === factMode));
+          });
+          update();
+        });
+      });
+
+      async function readSource(link) {
+        const requestId = ++sourceRequestId;
+        lastSourceLink = link;
+        sourceLinks.forEach((item) => item.classList.toggle('is-reading', item === link));
+        sourceReader.hidden = false;
+        sourceReaderName.textContent = link.textContent.trim();
+        sourceReaderPath.textContent = link.getAttribute('href');
+        sourceReaderStatus.textContent = '正在读取文件…';
+        sourceReaderContent.textContent = '';
+        sourceReader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        try {
+          const response = await fetch(link.href, { cache: 'no-store' });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const content = await response.text();
+          if (requestId !== sourceRequestId) return;
+          sourceReaderContent.textContent = content;
+          sourceReaderStatus.textContent = `已载入 ${content.split(/\r?\n/).length} 行 · 点击其它文件可直接切换`;
+        } catch (error) {
+          if (requestId !== sourceRequestId) return;
+          sourceReaderContent.textContent = '无法读取该文件。请通过本地 HTTP 服务打开本页，并确认目标文件仍位于仓库中。';
+          sourceReaderStatus.textContent = '读取失败；页面没有触发文件下载。';
+        }
+      }
+
+      sourceLinks.forEach((link) => {
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          readSource(link);
+        });
+      });
+
+      sourceReaderClose.addEventListener('click', () => {
+        ++sourceRequestId;
+        sourceReader.hidden = true;
+        sourceLinks.forEach((item) => item.classList.remove('is-reading'));
+        lastSourceLink?.focus();
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !sourceReader.hidden) {
+          sourceReaderClose.click();
+        }
+      });
+
+      update();
+    })();
+  </script>
+</body>
+</html>

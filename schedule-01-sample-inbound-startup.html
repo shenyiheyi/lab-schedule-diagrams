@@ -1,0 +1,1201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>H01 · 样品入库与任务启动</title>
+  <style>
+    :root {
+      --ink: #142238;
+      --muted: #607086;
+      --line: #dce5ef;
+      --line-strong: #b9c7d9;
+      --paper: #ffffff;
+      --canvas: #f3f7fb;
+      --navy: #10213d;
+      --blue: #1769e0;
+      --blue-soft: #eaf3ff;
+      --green: #087a55;
+      --green-soft: #e8f8f1;
+      --orange: #b95708;
+      --orange-soft: #fff3e8;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --purple: #6d45c5;
+      --purple-soft: #f2edff;
+      --teal: #087a83;
+      --teal-soft: #e8f8f8;
+      --shadow: 0 16px 44px rgba(29, 52, 84, .09);
+      --shadow-small: 0 8px 22px rgba(29, 52, 84, .07);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(23, 105, 224, .09), transparent 28%),
+        radial-gradient(circle at 96% 12%, rgba(8, 122, 85, .09), transparent 26%),
+        var(--canvas);
+      font-family: Inter, "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    a { color: inherit; }
+    button { font: inherit; }
+    code { font-family: "Cascadia Code", Consolas, monospace; }
+
+    .skip-link {
+      position: fixed;
+      z-index: 100;
+      top: 8px;
+      left: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--navy);
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus { transform: translateY(0); }
+
+    .page {
+      width: min(1540px, calc(100% - 40px));
+      margin: 24px auto 72px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 5vw, 62px);
+      border-radius: 30px;
+      color: #fff;
+      background:
+        linear-gradient(135deg, rgba(14, 37, 72, .98), rgba(24, 79, 112, .96) 56%, rgba(8, 122, 85, .92)),
+        var(--navy);
+      box-shadow: 0 28px 74px rgba(18, 42, 82, .24);
+    }
+
+    .hero::before,
+    .hero::after {
+      position: absolute;
+      content: "";
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 50%;
+    }
+
+    .hero::before {
+      width: 420px;
+      height: 420px;
+      top: -245px;
+      right: -60px;
+      box-shadow: 0 0 0 58px rgba(255, 255, 255, .035);
+    }
+
+    .hero::after {
+      width: 220px;
+      height: 220px;
+      right: 18%;
+      bottom: -185px;
+      box-shadow: 0 0 0 44px rgba(255, 255, 255, .03);
+    }
+
+    .eyebrow,
+    .badge,
+    .legend-item,
+    .stage-no,
+    .path-tag,
+    .table-role {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 999px;
+      font-weight: 750;
+    }
+
+    .eyebrow {
+      position: relative;
+      z-index: 1;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, .28);
+      background: rgba(255, 255, 255, .1);
+      font-size: 13px;
+      letter-spacing: .08em;
+    }
+
+    .hero h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 20px 0 12px;
+      font-size: clamp(34px, 5.4vw, 66px);
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0;
+      color: rgba(255, 255, 255, .84);
+      font-size: clamp(15px, 1.8vw, 18px);
+    }
+
+    .hero-metrics {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .metric {
+      min-height: 106px;
+      padding: 17px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 17px;
+      background: rgba(255, 255, 255, .1);
+      backdrop-filter: blur(10px);
+    }
+
+    .metric strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 24px;
+      line-height: 1.25;
+    }
+
+    .metric span { color: rgba(255, 255, 255, .72); font-size: 13px; }
+
+    .sticky-nav {
+      position: sticky;
+      z-index: 30;
+      top: 10px;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      overflow-x: auto;
+      margin: 18px 0 32px;
+      padding: 10px;
+      border: 1px solid rgba(220, 229, 240, .92);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .9);
+      box-shadow: var(--shadow-small);
+      backdrop-filter: blur(14px);
+    }
+
+    .sticky-nav a {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: #45566d;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .sticky-nav a:hover,
+    .sticky-nav a:focus-visible {
+      color: var(--blue);
+      background: var(--blue-soft);
+      outline: none;
+    }
+
+    section {
+      margin-top: 38px;
+      scroll-margin-top: 92px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: clamp(25px, 3vw, 38px);
+      line-height: 1.2;
+      letter-spacing: -.025em;
+    }
+
+    .section-head p {
+      max-width: 700px;
+      margin: 0;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .scope-grid,
+    .rule-grid,
+    .source-grid,
+    .outcome-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .scope-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rule-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .outcome-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .scope-card,
+    .rule-card,
+    .source-card,
+    .outcome-card,
+    .data-band,
+    .flow-shell {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .scope-card,
+    .rule-card,
+    .source-card,
+    .outcome-card { padding: 22px; }
+
+    .scope-card { border-top: 4px solid var(--blue); }
+    .scope-card.boundary { border-top-color: var(--orange); }
+    .scope-card.truth { border-top-color: var(--green); }
+
+    .scope-card h3,
+    .rule-card h3,
+    .source-card h3,
+    .outcome-card h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      line-height: 1.35;
+    }
+
+    .scope-card p,
+    .rule-card p,
+    .source-card p,
+    .outcome-card p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .compact-list {
+      margin: 12px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    .compact-list li + li { margin-top: 6px; }
+
+    .flow-shell {
+      overflow: hidden;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .flow-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      padding: 4px 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .flow-toolbar p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .path-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .path-button {
+      cursor: pointer;
+      padding: 8px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      color: #41536a;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    .path-button:hover,
+    .path-button:focus-visible {
+      border-color: var(--blue);
+      color: var(--blue);
+      outline: none;
+    }
+
+    .path-button.active {
+      border-color: var(--navy);
+      color: #fff;
+      background: var(--navy);
+    }
+
+    .flow-track {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(205px, 1fr));
+      gap: 14px;
+      min-width: 1340px;
+      padding: 22px 2px 8px;
+    }
+
+    .flow-scroll {
+      overflow-x: auto;
+      overscroll-behavior-inline: contain;
+      scrollbar-color: #b9c7d9 transparent;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 650px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: linear-gradient(180deg, #fff, #f9fbfe);
+      transition: opacity .18s ease, filter .18s ease, transform .18s ease;
+    }
+
+    .stage:not(:last-child)::after {
+      position: absolute;
+      z-index: 5;
+      top: 48px;
+      right: -22px;
+      content: "→";
+      width: 28px;
+      color: #8aa0b9;
+      background: var(--canvas);
+      text-align: center;
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .stage-head {
+      min-height: 92px;
+      margin-bottom: 13px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stage-no {
+      min-width: 28px;
+      justify-content: center;
+      padding: 3px 8px;
+      color: var(--blue);
+      background: var(--blue-soft);
+      font-size: 12px;
+    }
+
+    .stage h3 {
+      margin: 9px 0 3px;
+      font-size: 19px;
+      line-height: 1.3;
+    }
+
+    .stage-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .node,
+    .branch,
+    .boundary-line,
+    .annotation {
+      margin-top: 10px;
+      border-radius: 13px;
+    }
+
+    .node,
+    .branch {
+      padding: 12px;
+      border: 1px solid #cdd9e7;
+      background: #fff;
+    }
+
+    .node strong,
+    .branch strong {
+      display: block;
+      font-size: 13px;
+      line-height: 1.42;
+    }
+
+    .node small,
+    .branch small {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .node.fact { border-color: #9ed4bf; background: var(--green-soft); }
+    .node.process { border-color: #a9c8f3; background: var(--blue-soft); }
+    .node.queue { border-color: #9ed7da; background: var(--teal-soft); }
+    .node.persist { border-color: #c4b3ee; background: var(--purple-soft); }
+    .branch.auto { border-left: 4px solid var(--blue); }
+    .branch.manual { border-left: 4px solid var(--purple); }
+    .branch.append { border-left: 4px solid var(--orange); background: var(--orange-soft); }
+    .branch.paused { border-left: 4px solid var(--red); background: var(--red-soft); }
+    .branch.new-task { border-left: 4px solid var(--green); background: var(--green-soft); }
+
+    .connector {
+      display: grid;
+      place-items: center;
+      min-height: 22px;
+      color: #7890aa;
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .boundary-line {
+      position: relative;
+      padding: 9px 10px 9px 32px;
+      border: 1px dashed #d99c64;
+      color: #8d4b16;
+      background: #fffaf5;
+      font-size: 11px;
+      font-weight: 750;
+    }
+
+    .boundary-line::before {
+      position: absolute;
+      left: 10px;
+      content: "◆";
+      color: var(--orange);
+    }
+
+    .annotation {
+      padding: 10px 12px;
+      color: #52657c;
+      background: #f3f6fa;
+      font-size: 11px;
+    }
+
+    .annotation.critical {
+      color: #8b3f09;
+      background: var(--orange-soft);
+    }
+
+    .annotation.blocked {
+      color: #8f211a;
+      background: var(--red-soft);
+    }
+
+    .path-tag {
+      margin-top: 7px;
+      padding: 3px 8px;
+      color: #43566d;
+      background: #eef2f7;
+      font-size: 10px;
+    }
+
+    .flow-item.dimmed {
+      opacity: .22;
+      filter: grayscale(.8);
+    }
+
+    .flow-item.selected {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(23, 105, 224, .12);
+    }
+
+    .readiness-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    .check-item {
+      padding: 8px;
+      border: 1px solid #cbd9ea;
+      border-radius: 10px;
+      color: #38516d;
+      background: #f8fbff;
+      font-size: 11px;
+      font-weight: 720;
+      text-align: center;
+    }
+
+    .outcome-card.success {
+      border-color: #9ed4bf;
+      background: linear-gradient(135deg, #fff, var(--green-soft));
+    }
+
+    .outcome-card.failure {
+      border-color: #efb7b1;
+      background: linear-gradient(135deg, #fff, var(--red-soft));
+    }
+
+    .outcome-card .outcome-title {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .outcome-icon {
+      display: grid;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 12px;
+      color: #fff;
+      background: var(--green);
+      font-weight: 900;
+    }
+
+    .failure .outcome-icon { background: var(--red); }
+
+    .data-band { padding: 20px; }
+
+    .data-track {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(150px, 1fr));
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 10px;
+    }
+
+    .table-card {
+      min-height: 132px;
+      padding: 14px;
+      border: 1px solid #c9b8ee;
+      border-radius: 14px;
+      background: var(--purple-soft);
+    }
+
+    .table-card h3 {
+      margin: 8px 0 6px;
+      color: #4d2b99;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .table-card p {
+      margin: 0;
+      color: #65577e;
+      font-size: 11px;
+    }
+
+    .table-role {
+      padding: 3px 7px;
+      color: #5a38a6;
+      background: rgba(109, 69, 197, .1);
+      font-size: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .legend-item {
+      padding: 6px 10px;
+      color: #53657b;
+      background: #eef3f8;
+      font-size: 12px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--blue);
+    }
+
+    .dot.fact { background: var(--green); }
+    .dot.branch { background: var(--orange); }
+    .dot.blocked { background: var(--red); }
+    .dot.table { background: var(--purple); }
+
+    .rule-card.current { border-top: 4px solid var(--blue); }
+    .rule-card.rule { border-top: 4px solid var(--green); }
+    .rule-card.warning { border-top: 4px solid var(--orange); }
+
+    .badge {
+      padding: 4px 9px;
+      color: #35516f;
+      background: #eef3f8;
+      font-size: 11px;
+    }
+
+    .badge.current { color: #0754b5; background: var(--blue-soft); }
+    .badge.rule { color: #076a4a; background: var(--green-soft); }
+    .badge.warning { color: #924609; background: var(--orange-soft); }
+
+    .source-card ul {
+      margin: 12px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    .source-card li + li { margin-top: 7px; }
+
+    .source-card a {
+      color: #1659b7;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    .source-card code { color: #3d5473; overflow-wrap: anywhere; }
+
+    footer {
+      margin-top: 42px;
+      padding: 20px 0;
+      color: #738298;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    @media (max-width: 1180px) {
+      .hero-metrics,
+      .scope-grid,
+      .rule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scope-card:last-child,
+      .rule-card:last-child { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 820px) {
+      .page { width: min(100% - 20px, 1540px); margin-top: 10px; }
+      .hero { border-radius: 22px; }
+      .hero-metrics,
+      .scope-grid,
+      .rule-grid,
+      .source-grid,
+      .outcome-grid { grid-template-columns: 1fr; }
+      .scope-card:last-child,
+      .rule-card:last-child { grid-column: auto; }
+      .section-head { display: block; }
+      .section-head p { margin-top: 8px; text-align: left; }
+      .flow-shell { padding: 14px; }
+      .flow-track {
+        min-width: 0;
+        grid-template-columns: 1fr;
+      }
+      .stage { min-height: 0; }
+      .stage:not(:last-child)::after {
+        top: auto;
+        right: 50%;
+        bottom: -24px;
+        content: "↓";
+        transform: translateX(50%);
+      }
+      .readiness-list { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { width: 100%; margin: 0; }
+      .hero { color: #111; background: #fff; box-shadow: none; border: 1px solid #bbb; }
+      .hero-copy,
+      .metric span { color: #444; }
+      .metric { border-color: #bbb; background: #fff; }
+      .sticky-nav,
+      .flow-toolbar { display: none; }
+      section { break-inside: avoid; }
+      .flow-shell,
+      .scope-card,
+      .rule-card,
+      .source-card,
+      .outcome-card,
+      .data-band { box-shadow: none; }
+      .flow-scroll { overflow: visible; }
+      .flow-track { min-width: 0; grid-template-columns: repeat(3, 1fr); }
+      .stage { min-height: 0; break-inside: avoid; }
+      .stage:not(:last-child)::after { display: none; }
+      a { text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#current-flow">跳到入库启动主链</a>
+  <main class="page">
+    <header class="hero" id="top">
+      <span class="eyebrow">SCHEDULE ARCHITECTURE · H01</span>
+      <h1>样品入库与任务启动</h1>
+      <p class="hero-copy">从入库事实提交开始，沿延迟聚合、任务状态分流、自动或人工启动、readiness 检查，直到事务提交后唤醒调度执行。页面严格区分“创建新任务”和“给运行中任务发追加请求”。</p>
+      <div class="hero-metrics" aria-label="页面元数据">
+        <div class="metric"><strong>2026-07-14</strong><span>核对日期 · Asia/Shanghai</span></div>
+        <div class="metric"><strong>da791cd3</strong><span>当前代码基线 commit</span></div>
+        <div class="metric"><strong>5000ms</strong><span>默认入库聚合窗口与延迟队列 TTL</span></div>
+        <div class="metric"><strong>3 次提交后动作</strong><span>发入库消息、自动启动、唤醒调度均越过事务边界</span></div>
+      </div>
+    </header>
+
+    <nav class="sticky-nav" aria-label="页面导航">
+      <a href="schedule-00-overview.html">返回 H00</a>
+      <a href="#scope">范围</a>
+      <a href="#current-flow">六段主链</a>
+      <a href="#states">结果</a>
+      <a href="#data">数据落点</a>
+      <a href="#design-rules">设计规则</a>
+      <a href="#deviations">偏差</a>
+      <a href="#sources">来源</a>
+      <a href="schedule-02-data-model-relations.html">查看 H02</a>
+      <a href="#top">顶部</a>
+    </nav>
+
+    <section id="scope">
+      <div class="section-head">
+        <div><h2>这页回答什么</h2></div>
+        <p>H01 只负责“样品入库后，任务如何出现并尝试启动”。蓝图内部、命令执行和追加重排均在后续专项页展开。</p>
+      </div>
+      <div class="scope-grid">
+        <article class="scope-card">
+          <h3>回答：任务从哪里来</h3>
+          <p>手工、批量和第三方入库先写事实，再由延迟消息触发一次数据库权威聚合。</p>
+          <ul class="compact-list">
+            <li>消息编码只是聚合锚点。</li>
+            <li>分析类别和入库时间窗口决定批次。</li>
+            <li>样品框不是自动拆批维度。</li>
+          </ul>
+        </article>
+        <article class="scope-card boundary">
+          <h3>回答：任务状态如何分流</h3>
+          <p>运行中任务只收到追加请求；暂停任务保持不变；无任务或未开始任务进入任务生成路径。</p>
+          <ul class="compact-list">
+            <li>入库线程不直接修改运行中计划。</li>
+            <li>暂停任务不被自动追加。</li>
+            <li>同批任务逐个隔离失败。</li>
+          </ul>
+        </article>
+        <article class="scope-card truth">
+          <h3>不展开：后续专项</h3>
+          <p>本页只显示跨页面入口，不复制后续页面的内部算法和状态机。</p>
+          <ul class="compact-list">
+            <li>冻结快照与静态校验：H03。</li>
+            <li>命令领取与发送：H06。</li>
+            <li>运行中追加重排：H10。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="current-flow">
+      <div class="section-head">
+        <div><h2>当前代码六段主链</h2></div>
+        <p>使用路径按钮可突出自动启动、人工启动或运行中追加链路；按钮只改变阅读高亮，不改变流程内容。</p>
+      </div>
+      <div class="legend" aria-label="视觉语义图例">
+        <span class="legend-item"><span class="dot fact"></span>已提交事实 / 成功态</span>
+        <span class="legend-item"><span class="dot"></span>正常处理</span>
+        <span class="legend-item"><span class="dot branch"></span>状态分支 / 边界</span>
+        <span class="legend-item"><span class="dot blocked"></span>阻断 / 保持不变</span>
+        <span class="legend-item"><span class="dot table"></span>持久化数据</span>
+      </div>
+
+      <div class="flow-shell">
+        <div class="flow-toolbar">
+          <div class="path-controls" role="group" aria-label="突出阅读路径">
+            <button class="path-button active" type="button" data-filter="all" aria-pressed="true">全部链路</button>
+            <button class="path-button" type="button" data-filter="auto" aria-pressed="false">自动启动</button>
+            <button class="path-button" type="button" data-filter="manual" aria-pressed="false">人工启动</button>
+            <button class="path-button" type="button" data-filter="append" aria-pressed="false">运行中追加</button>
+          </div>
+          <p id="path-status" aria-live="polite">当前显示：全部链路</p>
+        </div>
+
+        <div class="flow-scroll" tabindex="0" aria-label="可横向滚动的六段主链">
+          <div class="flow-track">
+            <article class="stage flow-item" data-path="auto manual append">
+              <div class="stage-head">
+                <span class="stage-no">01</span>
+                <h3>入库事实</h3>
+                <p>先提交数据库事实，消息不能先于事务成功。</p>
+              </div>
+              <div class="node process">
+                <strong>手工确认入库</strong>
+                <small><code>confirmInboundAndNotify</code></small>
+              </div>
+              <div class="node process">
+                <strong>批量提交送检</strong>
+                <small><code>batchSubmitForTest</code></small>
+              </div>
+              <div class="node process">
+                <strong>第三方批量入库</strong>
+                <small><code>processThirdPartyBatch</code></small>
+              </div>
+              <div class="connector">↓</div>
+              <div class="node fact">
+                <strong>保存入库记录</strong>
+                <small><code>t_sample_storage_record</code></small>
+              </div>
+              <div class="node fact">
+                <strong>普通样品 → STORED</strong>
+                <small><code>t_sample.status</code></small>
+              </div>
+              <div class="boundary-line">事务边界 A · 入库事务提交</div>
+            </article>
+
+            <article class="stage flow-item" data-path="auto manual append">
+              <div class="stage-head">
+                <span class="stage-no">02</span>
+                <h3>事务后消息</h3>
+                <p>提交后先进入延迟路由，TTL 到期再投正式队列。</p>
+              </div>
+              <div class="node process">
+                <strong>sendInboundAfterCommit</strong>
+                <small>构造 INBOUND 消息；样品编码仅作为锚点。</small>
+              </div>
+              <div class="connector">↓</div>
+              <div class="node queue">
+                <strong>sample.storage.changed.delay</strong>
+                <small>延迟 routing key / delay queue</small>
+              </div>
+              <div class="node queue">
+                <strong>TTL = batch-delay-ms</strong>
+                <small>默认 5000ms；和数据库聚合窗口共用配置。</small>
+              </div>
+              <div class="connector">↓ DLX</div>
+              <div class="node queue">
+                <strong>sample.storage.changed</strong>
+                <small>正式队列 → <code>SampleStorageChangedConsumer</code></small>
+              </div>
+              <div class="annotation blocked">消费异常使用拒绝且不重新入原队列，避免原消息无限重入。</div>
+            </article>
+
+            <article class="stage flow-item" data-path="auto manual append">
+              <div class="stage-head">
+                <span class="stage-no">03</span>
+                <h3>数据库权威聚合</h3>
+                <p>消息只触发查询，最终候选由当前数据库事实决定。</p>
+              </div>
+              <div class="node process">
+                <strong>只处理 INBOUND</strong>
+                <small>消息编码去重后作为查询锚点。</small>
+              </div>
+              <div class="connector">↓</div>
+              <div class="node fact">
+                <strong>复核当前可入库样品</strong>
+                <small>普通样品 + STORED + 未被未完成任务占用。</small>
+              </div>
+              <div class="node process">
+                <strong>构建聚合窗口</strong>
+                <small>分析类别 + 入库时间至入库时间加配置窗口。</small>
+              </div>
+              <div class="node process">
+                <strong>一次批量查询候选</strong>
+                <small><code>listBatchCandidatesByWindows</code></small>
+              </div>
+              <div class="node fact">
+                <strong>最终按分析类别合并</strong>
+                <small>不按样品框拆批。</small>
+              </div>
+              <div class="annotation critical">业务不变量：消息不是权威清单，数据库复核才决定本批样品。</div>
+            </article>
+
+            <article class="stage">
+              <div class="stage-head">
+                <span class="stage-no">04</span>
+                <h3>任务状态分流</h3>
+                <p>当天同分析类别任务，按当前状态进入不同边界。</p>
+              </div>
+              <div class="branch append flow-item" data-path="append">
+                <strong>IN_ANALYSIS · 运行中</strong>
+                <small>只调用 <code>enqueueAndTryProcess</code>，写追加请求，不在入库线程直接重排。</small>
+                <span class="path-tag">→ H10 追加重排</span>
+              </div>
+              <div class="branch paused flow-item" data-path="auto manual">
+                <strong>PAUSED · 暂停</strong>
+                <small>不在自动追加查询范围；不修改、不追加原暂停任务。</small>
+              </div>
+              <div class="branch new-task flow-item" data-path="auto manual">
+                <strong>NOT_STARTED / 无任务</strong>
+                <small><code>generateTaskBatch</code> 复用未开始任务或创建新任务。</small>
+              </div>
+              <div class="connector flow-item" data-path="auto manual">↓</div>
+              <div class="node persist flow-item" data-path="auto manual">
+                <strong>生成任务与任务明细</strong>
+                <small>按类别和 <code>sample_type</code> 过滤，去除任务内重复编码，写 <code>t_task</code>、<code>t_task_item</code>。</small>
+              </div>
+              <div class="annotation">暂停任务存在时，后续样品仍只进入已有或新建的未开始任务路径。</div>
+            </article>
+
+            <article class="stage">
+              <div class="stage-head">
+                <span class="stage-no">05</span>
+                <h3>启动方式分流</h3>
+                <p>自动与人工入口最终汇入同一套 readiness。</p>
+              </div>
+              <div class="branch auto flow-item" data-path="auto">
+                <strong>start_mode = 1 · 自动</strong>
+                <small>聚合事务提交后，逐任务生成蓝图并尝试启动。</small>
+              </div>
+              <div class="boundary-line flow-item" data-path="auto">事务边界 B · 聚合任务清单提交</div>
+              <div class="node process flow-item" data-path="auto">
+                <strong>generateBlueprintAndStartSafely</strong>
+                <small>单任务失败记录阻断，同批其它任务继续。</small>
+              </div>
+              <div class="branch manual flow-item" data-path="manual">
+                <strong>start_mode = 0 · 人工</strong>
+                <small>保持 NOT_STARTED，等待 <code>confirmStart</code>。</small>
+              </div>
+              <div class="node process flow-item" data-path="manual">
+                <strong>人工确认准备</strong>
+                <small>刷新任务项与质控分配；输入未变化且蓝图可复用则复用，否则重新生成。</small>
+              </div>
+              <div class="connector flow-item" data-path="auto manual">↓ 汇合</div>
+              <div class="node fact flow-item" data-path="auto manual">
+                <strong>进入 activateIfReady</strong>
+                <small>两个入口共享同一套启动判定。</small>
+              </div>
+            </article>
+
+            <article class="stage">
+              <div class="stage-head">
+                <span class="stage-no">06</span>
+                <h3>Readiness 与唤醒</h3>
+                <p>检查通过才把任务和资源切入分析态。</p>
+              </div>
+              <div class="node process flow-item" data-path="auto manual">
+                <strong>activateIfReady 检查栈</strong>
+                <div class="readiness-list">
+                  <span class="check-item">任务项</span>
+                  <span class="check-item">质控异常</span>
+                  <span class="check-item">处理仪器</span>
+                  <span class="check-item">计划与模拟动作</span>
+                  <span class="check-item">静态命令</span>
+                  <span class="check-item">运行仪器</span>
+                  <span class="check-item">runtime gate</span>
+                  <span class="check-item">耗材需求</span>
+                </div>
+              </div>
+              <div class="annotation critical flow-item" data-path="auto manual"><code>TaskBlockerChecker</code> 不是初次启动的直接调用节点，不能插入这条主链。</div>
+              <div class="connector flow-item" data-path="auto manual">↓ 通过</div>
+              <div class="node fact flow-item" data-path="auto manual">
+                <strong>任务与样品资源 → IN_ANALYSIS</strong>
+                <small>条件更新任务状态；锁定普通样和质控样资源；清理 readiness 阻断。</small>
+              </div>
+              <div class="boundary-line flow-item" data-path="auto manual">事务边界 C · 启动事务提交</div>
+              <div class="node queue flow-item" data-path="auto manual">
+                <strong>schedule.execution.wakeup</strong>
+                <small>提交后唤醒调度执行；源码中不存在 <code>task.ready</code> 链路。</small>
+                <span class="path-tag">→ H06 命令领取与发送</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="states">
+      <div class="section-head">
+        <div><h2>启动结果怎么落地</h2></div>
+        <p>readiness 失败不是“部分启动”：当前任务保持未开始；已提交的任务清单也不会因为后续蓝图或启动失败而回滚。</p>
+      </div>
+      <div class="outcome-grid">
+        <article class="outcome-card success">
+          <div class="outcome-title">
+            <span class="outcome-icon">✓</span>
+            <div><span class="badge rule">检查通过</span><h3>进入分析态并唤醒执行</h3></div>
+          </div>
+          <ul class="compact-list">
+            <li>任务由 <code>NOT_STARTED</code> 条件更新为 <code>IN_ANALYSIS</code>。</li>
+            <li>普通样品和质控样资源进入分析态并按任务锁定。</li>
+            <li>清理 readiness 阻断，解决对应任务异常。</li>
+            <li>启动事务提交后发布 <code>schedule.execution.wakeup</code>。</li>
+          </ul>
+        </article>
+        <article class="outcome-card failure">
+          <div class="outcome-title">
+            <span class="outcome-icon">!</span>
+            <div><span class="badge warning">检查或蓝图失败</span><h3>保持未开始并记录可重试阻断</h3></div>
+          </div>
+          <ul class="compact-list">
+            <li>当前任务继续保持 <code>NOT_STARTED</code>。</li>
+            <li>写入阻断原因、重试次数和下一次重试时间。</li>
+            <li>不发布调度执行唤醒。</li>
+            <li>失败按任务隔离，同批其它任务继续生成蓝图和尝试启动。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="data">
+      <div class="section-head">
+        <div><h2>本页数据落点</h2></div>
+        <p>这里只标注 H01 的读写职责；字段、逻辑关联和数据库约束统一进入 H02。</p>
+      </div>
+      <div class="data-band">
+        <div class="data-track">
+          <article class="table-card">
+            <span class="table-role">样品事实</span>
+            <h3>t_sample</h3>
+            <p>读取分析类别和样品类型；写 STORED / IN_ANALYSIS。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">入库事实</span>
+            <h3>t_sample_storage_record</h3>
+            <p>写位置、框、孔位、入库时间；聚合窗口的事实来源。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">任务</span>
+            <h3>t_task</h3>
+            <p>创建或复用未开始任务；保存 readiness 阻断和重试字段。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">任务明细</span>
+            <h3>t_task_item</h3>
+            <p>写普通样、质控样和平行样清单；启动前刷新质控分配。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">蓝图</span>
+            <h3>t_schedule_plan_snapshot</h3>
+            <p>自动生成，或在人工确认时复用/重建；细节进入 H03。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">计划动作</span>
+            <h3>t_task_item_schedule</h3>
+            <p>readiness 检查必须存在调度结果和可验证动作。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">追加边界</span>
+            <h3>t_schedule_append_request</h3>
+            <p>运行中任务只写追加请求，不由入库线程直接改计划。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">任务异常</span>
+            <h3>t_task_exception</h3>
+            <p>记录 readiness 检查项和阻断状态；通过后解决对应异常。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="design-rules">
+      <div class="section-head">
+        <div><h2>权威设计规则</h2></div>
+        <p>这些规则约束入库、任务生成和首次启动的事务边界与职责边界。</p>
+      </div>
+      <div class="rule-grid">
+        <article class="rule-card rule">
+          <span class="badge rule">设计规则</span>
+          <h3>事务提交后才越界</h3>
+          <p>入库消息、自动蓝图/启动、执行唤醒分别在各自事实提交后发生，避免消费者看到未提交数据或执行未生效任务。</p>
+        </article>
+        <article class="rule-card rule">
+          <span class="badge rule">设计规则</span>
+          <h3>运行中任务只追加请求</h3>
+          <p>入库聚合线程只写 <code>t_schedule_append_request</code>，不直接修改运行中任务的计划动作。</p>
+        </article>
+        <article class="rule-card rule">
+          <span class="badge rule">设计规则</span>
+          <h3>初次启动统一走 activateIfReady</h3>
+          <p>自动与人工启动最终汇入同一套 readiness；<code>TaskBlockerChecker</code> 属于暂停恢复，不是初次启动直接节点。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="deviations">
+      <div class="section-head">
+        <div><h2>当前实现与设计规则</h2></div>
+        <p>相关源码自上一基线未发生语义变化；下列实现事实用于防止流程图越界。</p>
+      </div>
+      <div class="rule-grid">
+        <article class="rule-card current">
+          <span class="badge current">当前实现</span>
+          <h3>消息锚点 + 数据库权威</h3>
+          <p>消息不携带最终批次；服务按当前入库记录、样品状态、任务占用、分析类别和时间窗口重新选出候选。</p>
+        </article>
+        <article class="rule-card rule">
+          <span class="badge rule">核对结论</span>
+          <h3>本轮未发现已确认偏差</h3>
+          <p>入库聚合、运行中追加、事务提交后启动与 <code>activateIfReady</code> 链路仍符合已确认设计范围。</p>
+        </article>
+        <article class="rule-card warning">
+          <span class="badge warning">禁止误画</span>
+          <h3>三条不存在的直接链路</h3>
+          <p>不画“入库线程直接重排运行中计划”、不画“初次启动直接调用 TaskBlockerChecker”、不画不存在的 <code>task.ready</code> 事件。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div><h2>取证入口</h2></div>
+        <p>页面表达 commit <code>da791cd3300a6be726036a9dbd832f52909288a2</code> 的当前实现；Codegraph 索引已完成，共 1360 个文件，且本页相关源码自上一基线未变。</p>
+      </div>
+      <div class="source-grid">
+        <article class="source-card">
+          <h3>入库、消息与聚合</h3>
+          <ul>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/SampleServiceImpl.java"><code>SampleServiceImpl</code></a>：手工确认、批量提交和提交后消息入口。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/SampleStorageRecordServiceImpl.java"><code>SampleStorageRecordServiceImpl</code></a>：第三方批量入库路径。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/mq/SampleStorageChangedProducer.java"><code>SampleStorageChangedProducer</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/mq/SampleStorageChangedConsumer.java"><code>SampleStorageChangedConsumer</code></a>：提交后发送和正式消费。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/config/RabbitMqConfig.java"><code>RabbitMqConfig</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/config/SampleInboundBatchProperties.java"><code>SampleInboundBatchProperties</code></a>：延迟队列、DLX 和聚合窗口配置。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/SampleInboundBatchAggregationServiceImpl.java"><code>SampleInboundBatchAggregationServiceImpl</code></a>：候选复核、窗口聚合、任务状态分流和提交后自动启动。</li>
+          </ul>
+        </article>
+        <article class="source-card">
+          <h3>任务生成、启动与权威文档</h3>
+          <ul>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/TaskServiceImpl.java"><code>TaskServiceImpl#generateTaskBatch</code></a>：任务、任务项生成与启动状态更新。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/TaskStartupServiceImpl.java"><code>TaskStartupServiceImpl</code></a>：人工确认、readiness 与唤醒边界。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/TaskItemResourceLocker.java"><code>TaskItemResourceLocker</code></a>：普通样和质控样资源进入分析态。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/support/ScheduleExecutionWakeupNotifier.java"><code>ScheduleExecutionWakeupNotifier</code></a>：启动事务提交后唤醒执行。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-01-sample-inbound-design.md"><code>simulation-schedule-01-sample-inbound-design.md</code></a>：样品入库聚合与启动设计。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <footer>H01 · 样品入库与任务启动 · 当前代码快照；后续专项页负责展开蓝图、命令和追加重排内部流程</footer>
+  </main>
+
+  <script>
+    const pathButtons = Array.from(document.querySelectorAll('.path-button'));
+    const flowItems = Array.from(document.querySelectorAll('.flow-item'));
+    const pathStatus = document.getElementById('path-status');
+    const labels = {
+      all: '全部链路',
+      auto: '自动启动',
+      manual: '人工启动',
+      append: '运行中追加'
+    };
+
+    function selectPath(path) {
+      pathButtons.forEach((button) => {
+        const selected = button.dataset.filter === path;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+
+      flowItems.forEach((item) => {
+        const paths = (item.dataset.path || '').split(/\s+/).filter(Boolean);
+        const matched = path === 'all' || paths.includes(path);
+        item.classList.toggle('dimmed', !matched);
+        item.classList.toggle('selected', path !== 'all' && matched);
+      });
+
+      pathStatus.textContent = `当前显示：${labels[path]}`;
+    }
+
+    pathButtons.forEach((button) => {
+      button.addEventListener('click', () => selectPath(button.dataset.filter));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1261 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>H03 · 冻结快照与静态校验</title>
+  <style>
+    :root {
+      --ink: #142238;
+      --muted: #607086;
+      --line: #dce5ef;
+      --line-strong: #b9c7d9;
+      --paper: #ffffff;
+      --canvas: #f3f7fb;
+      --navy: #10213d;
+      --blue: #1769e0;
+      --blue-soft: #eaf3ff;
+      --green: #087a55;
+      --green-soft: #e8f8f1;
+      --orange: #b95708;
+      --orange-soft: #fff3e8;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --purple: #6d45c5;
+      --purple-soft: #f2edff;
+      --teal: #087a83;
+      --teal-soft: #e8f8f8;
+      --shadow: 0 16px 44px rgba(29, 52, 84, .09);
+      --shadow-small: 0 8px 22px rgba(29, 52, 84, .07);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(109, 69, 197, .1), transparent 29%),
+        radial-gradient(circle at 96% 12%, rgba(23, 105, 224, .08), transparent 27%),
+        var(--canvas);
+      font-family: Inter, "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    a { color: inherit; }
+    button { font: inherit; }
+    code { font-family: "Cascadia Code", Consolas, monospace; }
+
+    .skip-link {
+      position: fixed;
+      z-index: 100;
+      top: 8px;
+      left: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--navy);
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus { transform: translateY(0); }
+
+    .page {
+      width: min(1540px, calc(100% - 40px));
+      margin: 24px auto 72px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 5vw, 62px);
+      border-radius: 30px;
+      color: #fff;
+      background:
+        linear-gradient(135deg, rgba(16, 33, 61, .98), rgba(65, 49, 139, .95) 56%, rgba(109, 69, 197, .9)),
+        var(--navy);
+      box-shadow: 0 28px 74px rgba(18, 42, 82, .24);
+    }
+
+    .hero::before,
+    .hero::after {
+      position: absolute;
+      content: "";
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 50%;
+    }
+
+    .hero::before {
+      width: 420px;
+      height: 420px;
+      top: -245px;
+      right: -60px;
+      box-shadow: 0 0 0 58px rgba(255, 255, 255, .035);
+    }
+
+    .hero::after {
+      width: 220px;
+      height: 220px;
+      right: 18%;
+      bottom: -185px;
+      box-shadow: 0 0 0 44px rgba(255, 255, 255, .03);
+    }
+
+    .eyebrow,
+    .badge,
+    .legend-item,
+    .step-no,
+    .table-role,
+    .lane-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 999px;
+      font-weight: 760;
+    }
+
+    .eyebrow {
+      position: relative;
+      z-index: 1;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, .28);
+      background: rgba(255, 255, 255, .1);
+      font-size: 13px;
+      letter-spacing: .08em;
+    }
+
+    .hero h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 20px 0 12px;
+      font-size: clamp(34px, 5.4vw, 66px);
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0;
+      color: rgba(255, 255, 255, .84);
+      font-size: clamp(15px, 1.8vw, 18px);
+    }
+
+    .hero-metrics {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .metric {
+      min-height: 106px;
+      padding: 17px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 17px;
+      background: rgba(255, 255, 255, .1);
+      backdrop-filter: blur(10px);
+    }
+
+    .metric strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 23px;
+      line-height: 1.25;
+    }
+
+    .metric span { color: rgba(255, 255, 255, .72); font-size: 13px; }
+
+    .sticky-nav {
+      position: sticky;
+      z-index: 30;
+      top: 10px;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      overflow-x: auto;
+      margin: 18px 0 32px;
+      padding: 10px;
+      border: 1px solid rgba(220, 229, 240, .92);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .9);
+      box-shadow: var(--shadow-small);
+      backdrop-filter: blur(14px);
+    }
+
+    .sticky-nav a {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: #45566d;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .sticky-nav a:hover,
+    .sticky-nav a:focus-visible {
+      color: var(--purple);
+      background: var(--purple-soft);
+      outline: none;
+    }
+
+    section {
+      margin-top: 38px;
+      scroll-margin-top: 92px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: clamp(25px, 3vw, 38px);
+      line-height: 1.2;
+      letter-spacing: -.025em;
+    }
+
+    .section-head p {
+      max-width: 710px;
+      margin: 0;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    .scope-grid,
+    .drawer-grid,
+    .consumer-grid,
+    .failure-grid,
+    .source-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .scope-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .drawer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .consumer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .failure-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .card,
+    .flow-shell,
+    .lifecycle-shell,
+    .data-band,
+    .source-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .card,
+    .source-card { padding: 22px; }
+
+    .card h3,
+    .source-card h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      line-height: 1.35;
+    }
+
+    .card p,
+    .source-card p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .card.scope { border-top: 4px solid var(--blue); }
+    .card.scope.boundary { border-top-color: var(--orange); }
+    .card.scope.conflict { border-top-color: var(--red); }
+
+    .compact-list {
+      margin: 12px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    .compact-list li + li { margin-top: 6px; }
+
+    .flow-shell,
+    .lifecycle-shell { overflow: hidden; padding: 20px; box-shadow: var(--shadow); }
+
+    .flow-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: center;
+      padding: 4px 0 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .flow-toolbar p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .path-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .path-button {
+      cursor: pointer;
+      padding: 8px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      color: #41536a;
+      background: #fff;
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    .path-button:hover,
+    .path-button:focus-visible {
+      border-color: var(--purple);
+      color: var(--purple);
+      outline: none;
+    }
+
+    .path-button.active {
+      border-color: var(--navy);
+      color: #fff;
+      background: var(--navy);
+    }
+
+    .flow-scroll { overflow-x: auto; overscroll-behavior-inline: contain; }
+
+    .blueprint-track {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(170px, 1fr));
+      gap: 13px;
+      min-width: 1500px;
+      padding: 22px 2px 8px;
+    }
+
+    .step {
+      position: relative;
+      min-height: 270px;
+      padding: 16px;
+      border: 1px solid #cbd8e7;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fff, #f9fbfe);
+      transition: opacity .18s ease, filter .18s ease, transform .18s ease;
+    }
+
+    .step:not(:last-child)::after {
+      position: absolute;
+      z-index: 4;
+      top: 42px;
+      right: -21px;
+      content: "→";
+      width: 27px;
+      color: #8aa0b9;
+      background: var(--canvas);
+      text-align: center;
+      font-size: 21px;
+      font-weight: 900;
+    }
+
+    .step-no {
+      min-width: 28px;
+      justify-content: center;
+      padding: 3px 8px;
+      color: var(--purple);
+      background: var(--purple-soft);
+      font-size: 12px;
+    }
+
+    .step h3 {
+      margin: 12px 0 6px;
+      font-size: 16px;
+      line-height: 1.35;
+    }
+
+    .step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .step.gate { border-color: #efc498; background: var(--orange-soft); }
+    .step.freeze { border-color: #c4b3ee; background: var(--purple-soft); }
+    .step.engine { border-color: #a9c8f3; background: var(--blue-soft); }
+    .step.persist { border-color: #9ed4bf; background: var(--green-soft); }
+
+    .mini-stack { display: grid; gap: 7px; margin-top: 12px; }
+
+    .mini-node {
+      padding: 8px;
+      border: 1px solid rgba(126, 144, 167, .28);
+      border-radius: 10px;
+      color: #445972;
+      background: rgba(255, 255, 255, .72);
+      font-size: 11px;
+      font-weight: 720;
+    }
+
+    .gate-stop {
+      margin-top: 12px;
+      padding: 8px;
+      border-radius: 10px;
+      color: #8f211a;
+      background: var(--red-soft);
+      font-size: 11px;
+      font-weight: 760;
+    }
+
+    .transaction-bar {
+      margin-top: 16px;
+      padding: 11px 14px;
+      border: 1px dashed #d99c64;
+      border-radius: 13px;
+      color: #8d4b16;
+      background: #fffaf5;
+      font-size: 12px;
+      font-weight: 750;
+      text-align: center;
+    }
+
+    .drawer {
+      position: relative;
+      overflow: hidden;
+      min-height: 190px;
+      border-top: 5px solid var(--purple);
+    }
+
+    .drawer::after {
+      position: absolute;
+      right: -22px;
+      bottom: -28px;
+      content: "";
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      background: rgba(109, 69, 197, .08);
+    }
+
+    .drawer .field-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .field-chip {
+      padding: 5px 8px;
+      border-radius: 9px;
+      color: #573a8e;
+      background: var(--purple-soft);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .hash-panel {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+
+    .hash-card {
+      padding: 18px;
+      border: 1px solid #b6c9e1;
+      border-radius: 16px;
+      background: #f8fbff;
+    }
+
+    .hash-card strong { display: block; color: #204d83; font-size: 16px; }
+    .hash-card p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+
+    .hash-foot {
+      grid-column: 1 / -1;
+      padding: 11px;
+      border-radius: 12px;
+      color: #65517d;
+      background: var(--purple-soft);
+      text-align: center;
+      font-size: 12px;
+      font-weight: 720;
+    }
+
+    .consumer {
+      min-height: 335px;
+      transition: opacity .18s ease, filter .18s ease, transform .18s ease;
+    }
+
+    .consumer.blueprint { border-top: 4px solid var(--blue); }
+    .consumer.protocol { border-top: 4px solid var(--teal); }
+    .consumer.replan { border-top: 4px solid var(--orange); }
+
+    .vertical-flow { display: grid; gap: 7px; margin-top: 14px; }
+
+    .flow-node {
+      padding: 9px 11px;
+      border: 1px solid #cbd8e7;
+      border-radius: 11px;
+      color: #3f5570;
+      background: #f9fbfd;
+      font-size: 11px;
+      font-weight: 710;
+    }
+
+    .flow-arrow { color: #8196ad; text-align: center; line-height: 1; font-weight: 900; }
+
+    .forbidden {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 11px;
+      color: #8f211a;
+      background: var(--red-soft);
+      font-size: 11px;
+    }
+
+    .lifecycle-shell { padding-bottom: 24px; }
+
+    .lane {
+      display: grid;
+      grid-template-columns: 155px minmax(0, 1fr);
+      gap: 14px;
+      margin-top: 14px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      transition: opacity .18s ease, filter .18s ease, transform .18s ease;
+    }
+
+    .lane.current { border-color: #a9c8f3; background: var(--blue-soft); }
+    .lane.rule { border-color: #9ed4bf; background: var(--green-soft); }
+    .lane.conflict { border-color: #efaaa4; background: var(--red-soft); }
+
+    .lane-label {
+      align-self: start;
+      justify-content: center;
+      margin: 0;
+      padding: 8px 10px;
+      color: #fff;
+      background: var(--blue);
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .lane.rule .lane-label { background: var(--green); }
+    .lane.conflict .lane-label { background: var(--red); }
+
+    .lane-track {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(140px, 1fr));
+      gap: 24px;
+    }
+
+    .lane-node {
+      position: relative;
+      min-height: 90px;
+      padding: 12px;
+      border: 1px solid rgba(97, 120, 148, .3);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .76);
+      font-size: 11px;
+    }
+
+    .lane-node:not(:last-child)::after {
+      position: absolute;
+      top: 30px;
+      right: -24px;
+      content: "→";
+      color: #7790aa;
+      font-size: 18px;
+      font-weight: 900;
+    }
+
+    .lane-node strong { display: block; margin-bottom: 4px; font-size: 12px; }
+
+    .conflict-banner {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 14px;
+      align-items: start;
+      margin-top: 16px;
+      padding: 18px;
+      border: 1px solid #efaaa4;
+      border-radius: 16px;
+      color: #7d211c;
+      background: #fff7f6;
+    }
+
+    .conflict-icon {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 13px;
+      color: #fff;
+      background: var(--red);
+      font-size: 22px;
+      font-weight: 900;
+    }
+
+    .conflict-banner h3 { margin: 0 0 5px; font-size: 18px; }
+    .conflict-banner p { margin: 0; }
+    .conflict-banner ul { margin: 8px 0 0; padding-left: 20px; }
+
+    .failure { min-height: 230px; }
+    .failure.startup { border-top: 4px solid var(--orange); }
+    .failure.runtime { border-top: 4px solid var(--red); }
+    .failure.replan { border-top: 4px solid var(--purple); }
+
+    .badge {
+      padding: 4px 9px;
+      color: #35516f;
+      background: #eef3f8;
+      font-size: 11px;
+    }
+
+    .badge.current { color: #0754b5; background: var(--blue-soft); }
+    .badge.rule { color: #076a4a; background: var(--green-soft); }
+    .badge.warning { color: #924609; background: var(--orange-soft); }
+    .badge.conflict { color: #951f18; background: var(--red-soft); }
+
+    .data-band { padding: 20px; }
+
+    .data-track {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(180px, 1fr));
+      gap: 12px;
+      overflow-x: auto;
+      padding: 4px 2px 10px;
+    }
+
+    .table-card {
+      min-height: 148px;
+      padding: 14px;
+      border: 1px solid #c9b8ee;
+      border-radius: 14px;
+      background: var(--purple-soft);
+    }
+
+    .table-card h3 {
+      margin: 8px 0 6px;
+      color: #4d2b99;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .table-card p { margin: 0; color: #65577e; font-size: 11px; }
+
+    .table-role {
+      padding: 3px 7px;
+      color: #5a38a6;
+      background: rgba(109, 69, 197, .1);
+      font-size: 10px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .legend-item {
+      padding: 6px 10px;
+      color: #53657b;
+      background: #eef3f8;
+      font-size: 12px;
+    }
+
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+    .dot.freeze { background: var(--purple); }
+    .dot.rule { background: var(--green); }
+    .dot.warn { background: var(--orange); }
+    .dot.conflict { background: var(--red); }
+
+    .flow-item.dimmed {
+      opacity: .2;
+      filter: grayscale(.8);
+    }
+
+    .flow-item.selected {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(109, 69, 197, .12);
+    }
+
+    .source-card ul { margin: 12px 0 0; padding-left: 20px; color: var(--muted); }
+    .source-card li + li { margin-top: 7px; }
+    .source-card a { color: #1659b7; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .source-card code { color: #3d5473; overflow-wrap: anywhere; }
+
+    footer {
+      margin-top: 42px;
+      padding: 20px 0;
+      color: #738298;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    @media (max-width: 1180px) {
+      .hero-metrics,
+      .scope-grid,
+      .drawer-grid,
+      .consumer-grid,
+      .failure-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scope-grid > :last-child,
+      .consumer-grid > :last-child,
+      .failure-grid > :last-child { grid-column: 1 / -1; }
+      .lane { grid-template-columns: 1fr; }
+      .lane-label { justify-self: start; }
+      .lane-track { min-width: 850px; }
+      .lane { overflow-x: auto; }
+    }
+
+    @media (max-width: 820px) {
+      .page { width: min(100% - 20px, 1540px); margin-top: 10px; }
+      .hero { border-radius: 22px; }
+      .hero-metrics,
+      .scope-grid,
+      .drawer-grid,
+      .consumer-grid,
+      .failure-grid,
+      .source-grid,
+      .hash-panel { grid-template-columns: 1fr; }
+      .scope-grid > :last-child,
+      .consumer-grid > :last-child,
+      .failure-grid > :last-child,
+      .hash-foot { grid-column: auto; }
+      .section-head { display: block; }
+      .section-head p { margin-top: 8px; text-align: left; }
+      .flow-shell,
+      .lifecycle-shell { padding: 14px; }
+      .blueprint-track {
+        min-width: 0;
+        grid-template-columns: 1fr;
+      }
+      .step { min-height: 0; }
+      .step:not(:last-child)::after {
+        top: auto;
+        right: 50%;
+        bottom: -23px;
+        content: "↓";
+        transform: translateX(50%);
+      }
+      .lane-track {
+        min-width: 0;
+        grid-template-columns: 1fr;
+      }
+      .lane-node:not(:last-child)::after {
+        top: auto;
+        right: 50%;
+        bottom: -23px;
+        content: "↓";
+        transform: translateX(50%);
+      }
+      .conflict-banner { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { width: 100%; margin: 0; }
+      .hero { color: #111; background: #fff; box-shadow: none; border: 1px solid #bbb; }
+      .hero-copy,
+      .metric span { color: #444; }
+      .metric { border-color: #bbb; background: #fff; }
+      .sticky-nav,
+      .flow-toolbar { display: none; }
+      section { break-inside: avoid; }
+      .flow-shell,
+      .lifecycle-shell,
+      .card,
+      .source-card,
+      .data-band { box-shadow: none; }
+      .flow-scroll { overflow: visible; }
+      .blueprint-track { min-width: 0; grid-template-columns: repeat(4, 1fr); }
+      .step { min-height: 0; break-inside: avoid; }
+      .step:not(:last-child)::after,
+      .lane-node:not(:last-child)::after { display: none; }
+      .lane { break-inside: avoid; }
+      .lane-track { min-width: 0; grid-template-columns: repeat(5, 1fr); }
+      a { text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#current-flow">跳到首次蓝图主链</a>
+  <main class="page">
+    <header class="hero" id="top">
+      <span class="eyebrow">SCHEDULE ARCHITECTURE · H03</span>
+      <h1>冻结快照与静态校验</h1>
+      <p class="hero-copy">解释任务输入何时冻结、active snapshot 如何与动作行绑定、1002 为什么只能读取历史输入，以及当前运行中重排如何突破权威 spec 的快照不可变边界。</p>
+      <div class="hero-metrics" aria-label="页面元数据">
+        <div class="metric"><strong>2026-07-14</strong><span>核对日期 · Asia/Shanghai</span></div>
+        <div class="metric"><strong>da791cd3</strong><span>当前代码基线 commit</span></div>
+        <div class="metric"><strong>6 组 JSON</strong><span>单元、元数据、节点、静态资源、运行资源、路线</span></div>
+        <div class="metric"><strong>2 个已确认冲突</strong><span>重排替换 active；新 active 与动作 snapshot ID 分离</span></div>
+      </div>
+    </header>
+
+    <nav class="sticky-nav" aria-label="页面导航">
+      <a href="schedule-00-overview.html">返回 H00</a>
+      <a href="schedule-02-data-model-relations.html">← H02</a>
+      <a href="schedule-04-engine-resource-lifecycle.html">H04 →</a>
+      <a href="#scope">范围</a>
+      <a href="#current-flow">首次蓝图</a>
+      <a href="#states">冻结内容</a>
+      <a href="#consumers">消费者</a>
+      <a href="#lifecycle">生命周期冲突</a>
+      <a href="#design-rules">设计规则</a>
+      <a href="#deviations">实现偏差</a>
+      <a href="#failures">失败出口</a>
+      <a href="#data">数据落点</a>
+      <a href="#sources">来源</a>
+      <a href="#top">顶部</a>
+    </nav>
+
+    <section id="scope">
+      <div class="section-head">
+        <div><h2>这页回答什么</h2></div>
+        <p>H03 把“历史输入”和“运行事实”分开：快照回答当初为何这样计划，动作、命令和结果回答设备后来实际做了什么。</p>
+      </div>
+      <div class="scope-grid">
+        <article class="card scope">
+          <h3>回答：输入如何冻结</h3>
+          <p>当前配置先被转换为内存冻结 payload；引擎只使用从 payload 恢复的输入，路线完成后再持久化最终快照。</p>
+          <ul class="compact-list">
+            <li>完整蓝图替换受执行事实门禁保护。</li>
+            <li>快照与动作行在同一事务提交。</li>
+            <li>Hash 按最终数据库 JSON 重新计算。</li>
+          </ul>
+        </article>
+        <article class="card scope boundary">
+          <h3>回答：谁消费快照</h3>
+          <p>首次启动、1002 payload、执行期重排各自有不同入口，但历史输入只能从 active snapshot 恢复。</p>
+          <ul class="compact-list">
+            <li>1002 不读取当前方案补字段。</li>
+            <li>启动前校验 ADS 静态命令字段。</li>
+            <li>底层异常交给业务外层落表。</li>
+          </ul>
+        </article>
+        <article class="card scope conflict">
+          <h3>重点：当前代码/spec 冲突</h3>
+          <p>当前重排会推进新 active snapshot，但未来动作最终仍写旧 snapshot ID；页面保留真实主链，不把它包装成正确设计。</p>
+          <ul class="compact-list">
+            <li>蓝色：当前首次蓝图。</li>
+            <li>绿色：权威 spec 规则。</li>
+            <li>红色：当前重排冲突。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="current-flow">
+      <div class="section-head">
+        <div><h2>首次蓝图：从当前配置到历史快照</h2></div>
+        <p>业务语义上的冻结发生在引擎计算前；路线只能在引擎产出后补入，因此持久化快照是“冻结输入 + 计算路线”的最终版本。</p>
+      </div>
+      <div class="legend" aria-label="视觉语义图例">
+        <span class="legend-item"><span class="dot"></span>当前实现</span>
+        <span class="legend-item"><span class="dot freeze"></span>冻结输入</span>
+        <span class="legend-item"><span class="dot rule"></span>持久化成功</span>
+        <span class="legend-item"><span class="dot warn"></span>门禁</span>
+        <span class="legend-item"><span class="dot conflict"></span>拒绝或冲突</span>
+      </div>
+
+      <div class="flow-shell">
+        <div class="flow-toolbar">
+          <div class="path-controls" role="group" aria-label="突出阅读路径">
+            <button class="path-button active" type="button" data-filter="all" aria-pressed="true">全部内容</button>
+            <button class="path-button" type="button" data-filter="blueprint" aria-pressed="false">首次蓝图</button>
+            <button class="path-button" type="button" data-filter="protocol" aria-pressed="false">1002 消费</button>
+            <button class="path-button" type="button" data-filter="replan" aria-pressed="false">运行中重排</button>
+          </div>
+          <p id="path-status" aria-live="polite">当前显示：全部内容</p>
+        </div>
+
+        <div class="flow-scroll" tabindex="0" aria-label="可横向滚动的首次蓝图主链">
+          <div class="blueprint-track">
+            <article class="step flow-item" data-path="blueprint">
+              <span class="step-no">01</span>
+              <h3>读取当前输入</h3>
+              <p>首次蓝图允许读取当前任务上下文。</p>
+              <div class="mini-stack">
+                <span class="mini-node">任务 / 任务项</span>
+                <span class="mini-node">方案节点 / 分液参数</span>
+                <span class="mini-node">仪器 / 库位</span>
+                <span class="mini-node">分析类别 / 检测明细</span>
+              </div>
+            </article>
+            <article class="step gate flow-item" data-path="blueprint">
+              <span class="step-no">02</span>
+              <h3>执行事实门禁</h3>
+              <p><code>assertBlueprintReplaceAllowed</code></p>
+              <div class="mini-stack">
+                <span class="mini-node">动作状态 / actual 时间</span>
+                <span class="mini-node">命令 / 命令明细</span>
+                <span class="mini-node">分液结果 / 分析结果</span>
+              </div>
+              <div class="gate-stop">任一事实存在 → 拒绝完整蓝图替换</div>
+            </article>
+            <article class="step freeze flow-item" data-path="blueprint">
+              <span class="step-no">03</span>
+              <h3>构造冻结 payload</h3>
+              <p><code>SchedulePlanSnapshotBuilder#build</code></p>
+              <div class="mini-stack">
+                <span class="mini-node">冻结 ScheduleUnit 与任务项元数据</span>
+                <span class="mini-node">冻结节点、资源和 1002 字段</span>
+                <span class="mini-node">第一次计算 Hash</span>
+              </div>
+            </article>
+            <article class="step freeze flow-item" data-path="blueprint">
+              <span class="step-no">04</span>
+              <h3>从 payload 恢复</h3>
+              <p><code>SchedulePlanSnapshotRestorer#restore(payload)</code></p>
+              <div class="mini-stack">
+                <span class="mini-node">不再回读当前配置</span>
+                <span class="mini-node">输出 units + resourceSnapshot</span>
+              </div>
+            </article>
+            <article class="step engine flow-item" data-path="blueprint">
+              <span class="step-no">05</span>
+              <h3>引擎计算</h3>
+              <p><code>ScheduleEngine#schedule</code></p>
+              <div class="mini-stack">
+                <span class="mini-node">输入：已恢复的冻结 DTO</span>
+                <span class="mini-node">输出：SchedulePlan</span>
+              </div>
+              <div class="gate-stop" style="color:#45566d;background:#f3f6fa">引擎算法细节进入 H04</div>
+            </article>
+            <article class="step freeze flow-item" data-path="blueprint protocol">
+              <span class="step-no">06</span>
+              <h3>补路线与设备</h3>
+              <p><code>withRoutes</code></p>
+              <div class="mini-stack">
+                <span class="mini-node">路线 / 起点 / 目标</span>
+                <span class="mini-node">1002 deviceCode</span>
+                <span class="mini-node">最终方法覆盖</span>
+                <span class="mini-node">重新计算 Hash</span>
+              </div>
+            </article>
+            <article class="step persist flow-item" data-path="blueprint protocol replan">
+              <span class="step-no">07</span>
+              <h3>保存 active snapshot</h3>
+              <p>旧 active → <code>REPLACED</code>；新快照 → <code>ACTIVE</code>。</p>
+              <div class="mini-stack">
+                <span class="mini-node">数据库 JSON 落库后重算 Hash</span>
+                <span class="mini-node">任务级 active 唯一约束</span>
+              </div>
+            </article>
+            <article class="step persist flow-item" data-path="blueprint replan">
+              <span class="step-no">08</span>
+              <h3>保存动作行</h3>
+              <p>首次蓝图动作统一关联新 snapshot ID。</p>
+              <div class="mini-stack">
+                <span class="mini-node">t_task_item_schedule</span>
+                <span class="mini-node">plan_snapshot_id = S1</span>
+              </div>
+            </article>
+          </div>
+        </div>
+        <div class="transaction-bar flow-item" data-path="blueprint">同一事务：active 切换、快照保存、旧动作替换和新动作保存一起提交</div>
+      </div>
+    </section>
+
+    <section id="states">
+      <div class="section-head">
+        <div><h2>快照里冻结了什么</h2></div>
+        <p>六组 JSON 分工明确。快照不是运行时状态表，不保存设备后来实际执行到哪一步。</p>
+      </div>
+      <div class="drawer-grid">
+        <article class="card drawer flow-item" data-path="blueprint replan">
+          <span class="badge current">unit_snapshot_json</span>
+          <h3>调度单元</h3>
+          <p>引擎实际消费的 <code>ScheduleUnit</code> 列表、节点游标和子样谱系。</p>
+          <div class="field-list"><span class="field-chip">taskItemId</span><span class="field-chip">itemCode</span><span class="field-chip">nodeCursor</span><span class="field-chip">lineage</span></div>
+        </article>
+        <article class="card drawer flow-item" data-path="blueprint protocol replan">
+          <span class="badge current">unit_metadata_snapshot_json</span>
+          <h3>任务项与 1002 元数据</h3>
+          <p>业务元数据、最终方法覆盖，以及原瓶对应的冻结分液 payload。</p>
+          <div class="field-list"><span class="field-chip">protocolSampleType</span><span class="field-chip">bottleParams</span><span class="field-chip">separateInfo</span><span class="field-chip">cupType</span><span class="field-chip">deviceCode</span><span class="field-chip">clExceedAction</span></div>
+        </article>
+        <article class="card drawer flow-item" data-path="blueprint replan">
+          <span class="badge current">node_snapshot_json</span>
+          <h3>节点与方法模板</h3>
+          <p>节点类型、动作、候选仪器、默认方法、分液项目和搬运配置。</p>
+          <div class="field-list"><span class="field-chip">nodeId</span><span class="field-chip">actionTypes</span><span class="field-chip">candidateInstrumentIds</span><span class="field-chip">moveWay</span></div>
+        </article>
+        <article class="card drawer flow-item" data-path="blueprint replan">
+          <span class="badge current">resource_static_snapshot_json</span>
+          <h3>仪器静态资源</h3>
+          <p>资源类型、批量上限、库位、仪器编码和静态处理能力。</p>
+          <div class="field-list"><span class="field-chip">instrumentId</span><span class="field-chip">instrumentCode</span><span class="field-chip">slots</span><span class="field-chip">batchCount</span></div>
+        </article>
+        <article class="card drawer flow-item" data-path="blueprint replan">
+          <span class="badge current">resource_config_snapshot_json</span>
+          <h3>引擎资源快照</h3>
+          <p>蓝图起算点的资源状态模型；运行中重排会再叠加执行事实派生的 runtime snapshot。</p>
+          <div class="field-list"><span class="field-chip">origin</span><span class="field-chip">instrumentState</span><span class="field-chip">queues</span></div>
+        </article>
+        <article class="card drawer flow-item" data-path="blueprint protocol replan">
+          <span class="badge current">route_snapshot_json</span>
+          <h3>路线与目标</h3>
+          <p>引擎输出后的起点、目标、搬运设备和动作路线；也用于补齐 1002 设备编码。</p>
+          <div class="field-list"><span class="field-chip">actionType</span><span class="field-chip">sourceInstrumentId</span><span class="field-chip">targetInstrumentId</span><span class="field-chip">transportId</span></div>
+        </article>
+      </div>
+
+      <div class="hash-panel">
+        <article class="hash-card flow-item" data-path="blueprint protocol replan">
+          <strong>input_hash · 完整输入追溯</strong>
+          <p>覆盖版本、起算时间、调度单元、任务项元数据、节点、静态资源、运行资源、路线和 static hash。</p>
+        </article>
+        <article class="hash-card flow-item" data-path="blueprint protocol replan">
+          <strong>static_config_hash · 静态模板审计</strong>
+          <p>当前代码只覆盖冻结节点、静态仪器资源和路线；V1 不读取当前配置重算 drift gate。</p>
+        </article>
+        <div class="hash-foot flow-item" data-path="blueprint protocol replan">路线补入后重新计算 → MySQL JSON 列落库并规范化后再次按实际列值计算</div>
+      </div>
+    </section>
+
+    <section id="consumers">
+      <div class="section-head">
+        <div><h2>三个消费者，三种业务出口</h2></div>
+        <p>同一个底层配置异常在首次启动、1002 和重排中的处置不同，因此 builder/restorer/validator 只抛异常，不直接写业务异常表。</p>
+      </div>
+      <div class="consumer-grid">
+        <article class="card consumer blueprint flow-item" data-path="blueprint">
+          <span class="badge current">首次启动</span>
+          <h3>动作清单静态命令校验</h3>
+          <div class="vertical-flow">
+            <div class="flow-node">读取任务当前动作清单</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">筛选 ADS 搬运动作且 <code>transport_id != null</code></div><div class="flow-arrow">↓</div>
+            <div class="flow-node">校验仓储起点或真实前序仪器</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">校验目标仪器与搬运设备编码</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">通过 → 返回 readiness</div>
+          </div>
+          <div class="forbidden">实现注记：当前筛选本身要求 transport_id 已存在，因此“应有但缺失 transport_id”的动作不会进入该 validator；这不等于缺失值已被验证。</div>
+        </article>
+        <article class="card consumer protocol flow-item" data-path="protocol">
+          <span class="badge current">1002</span>
+          <h3>只从 active snapshot 构造 payload</h3>
+          <div class="vertical-flow">
+            <div class="flow-node">分液扫码定位瓶级 DISPENSE 动作</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">按 taskCode 查询 active snapshot</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">校验版本 / JSON / Hash / 冻结字段</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">读取 bottleParams + separateInfo</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">构造 1002 message</div>
+          </div>
+          <div class="forbidden">禁止读取当前实验方案、当前仪器配置或扫码 DTO 补齐历史字段。</div>
+        </article>
+        <article class="card consumer replan flow-item" data-path="replan">
+          <span class="badge conflict">运行中重排</span>
+          <h3>恢复旧快照后又重建新快照</h3>
+          <div class="vertical-flow">
+            <div class="flow-node">读取 S1 active snapshot</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">恢复剩余 unit + 冻结静态资源</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">叠加执行事实派生 runtime snapshot</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">重算未来动作</div><div class="flow-arrow">↓</div>
+            <div class="flow-node">当前代码重建 S2 并推进 active</div>
+          </div>
+          <div class="forbidden">重建 S2 时仍读取当前任务项、分析类别和检测明细；与 spec 的“执行后只复用 S1”冲突。</div>
+        </article>
+      </div>
+    </section>
+
+    <section id="lifecycle">
+      <div class="section-head">
+        <div><h2>active snapshot 生命周期对照</h2></div>
+        <p>三条泳道使用同一组 S1/S2 名称。绿色不是当前执行路径，而是权威 spec 的不可变规则。</p>
+      </div>
+      <div class="lifecycle-shell">
+        <article class="lane current flow-item" data-path="blueprint">
+          <span class="lane-label">蓝色｜当前首次蓝图</span>
+          <div class="lane-track">
+            <div class="lane-node"><strong>没有执行事实</strong>允许生成或覆盖完整蓝图。</div>
+            <div class="lane-node"><strong>冻结 S1</strong>输入、路线和 Hash 完整。</div>
+            <div class="lane-node"><strong>S1 → ACTIVE</strong>旧 active 如有则置 REPLACED。</div>
+            <div class="lane-node"><strong>动作行 → S1</strong>plan_snapshot_id 统一为 S1。</div>
+            <div class="lane-node"><strong>事务提交</strong>快照与动作一起生效。</div>
+          </div>
+        </article>
+
+        <section class="lane rule flow-item" id="design-rules" data-path="replan">
+          <h2 class="lane-label">绿色｜权威 spec</h2>
+          <div class="lane-track">
+            <div class="lane-node"><strong>出现执行事实</strong>动作、命令或结果已经发生。</div>
+            <div class="lane-node"><strong>S1 保持 ACTIVE</strong>不得替换任务级历史输入。</div>
+            <div class="lane-node"><strong>S1 + 执行事实</strong>仅恢复和重算未来动作。</div>
+            <div class="lane-node"><strong>未来动作 → S1</strong>继续关联同一冻结快照。</div>
+            <div class="lane-node"><strong>事件记录原因</strong>变更写 replan event，不复制完整快照。</div>
+          </div>
+        </section>
+
+        <section class="lane conflict flow-item" id="deviations" data-path="replan">
+          <h2 class="lane-label">红色｜当前重排实现</h2>
+          <div class="lane-track">
+            <div class="lane-node"><strong>恢复 S1</strong>读取旧 active 和执行事实。</div>
+            <div class="lane-node"><strong>部分回读当前数据</strong>任务项、分析类别、检测明细。</div>
+            <div class="lane-node"><strong>重建 S2</strong>S2 → ACTIVE，S1 → REPLACED。</div>
+            <div class="lane-node"><strong>新动作初始 → S2</strong>TaskItemScheduleRows 使用 S2 ID。</div>
+            <div class="lane-node"><strong>持久化强制 → S1</strong>normalizeReplannedRows 改回旧 ID。</div>
+          </div>
+        </section>
+
+        <div class="conflict-banner flow-item" data-path="replan">
+          <span class="conflict-icon">!</span>
+          <div>
+            <h3>已确认的当前实现风险</h3>
+            <p>页面按代码真实表达，不替业务代码做修复裁决。</p>
+            <ul>
+              <li>任务产生执行事实后仍推进新的 active snapshot，突破 02 spec 的快照不可变规则。</li>
+              <li>active snapshot 变为 S2，但重排后的未来动作可能仍关联 S1，命中 spec 明确要求失败的“动作行 snapshot ID 与 active 不一致”。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="failures">
+      <div class="section-head">
+        <div><h2>静态配置异常由谁落地</h2></div>
+        <p><code>ScheduleConfigException</code> 携带 area/checkItem；底层只描述错误，外层按任务所处阶段决定阻断、暂停或事件失败。</p>
+      </div>
+      <div class="failure-grid">
+        <article class="card failure startup flow-item" data-path="blueprint">
+          <span class="badge warning">首次蓝图 / 启动</span>
+          <h3>进入 STARTUP_READINESS</h3>
+          <p>builder 或启动前静态校验失败时，任务保持 <code>NOT_STARTED</code>，写 readiness 阻断原因和任务异常，等待修复后重试。</p>
+        </article>
+        <article class="card failure runtime flow-item" data-path="protocol">
+          <span class="badge conflict">1002 执行期</span>
+          <h3>运行时事件与暂停边界</h3>
+          <p>active snapshot 缺失、Hash 不一致或冻结 payload 不完整时，不创建空 1002；记录运行时影响并进入后续 H07-H08 处置。</p>
+        </article>
+        <article class="card failure replan flow-item" data-path="replan">
+          <span class="badge current">增量重排</span>
+          <h3>重排事件标记 FAILED</h3>
+          <p>恢复、引擎或重排后静态命令校验失败时，业务事务回滚，外层独立记录事件失败；完整事务进入 H10。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="data">
+      <div class="section-head">
+        <div><h2>本页数据落点</h2></div>
+        <p>这里只显示冻结、动作关联和失败出口。字段、逻辑关联与数据库约束的完整地图仍以 H02 为准。</p>
+      </div>
+      <div class="data-band">
+        <div class="data-track">
+          <article class="table-card">
+            <span class="table-role">冻结输入</span>
+            <h3>t_schedule_plan_snapshot</h3>
+            <p>六组 JSON、两个 Hash、状态和 active_flag；唯一键保证任务级一个 active。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">计划动作</span>
+            <h3>t_task_item_schedule</h3>
+            <p>动作通过 plan_snapshot_id 说明来自哪份冻结输入；运行事实不写回快照。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">变更审计</span>
+            <h3>t_schedule_replan_event</h3>
+            <p>记录触发原因、输入 Hash、snapshot ID 和重排结果；不应替代完整快照。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">启动阻断</span>
+            <h3>t_task</h3>
+            <p>保存 readiness_block_reason、retry_count 和 next_retry_at。</p>
+          </article>
+          <article class="table-card">
+            <span class="table-role">检查项</span>
+            <h3>t_task_exception</h3>
+            <p>记录 STARTUP_READINESS 的具体 checkItem 和解决状态。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div><h2>取证入口</h2></div>
+        <p>页面表达 commit <code>da791cd3300a6be726036a9dbd832f52909288a2</code> 的当前实现；Codegraph 索引已完成（1360 个文件、37180 个节点、83311 条边），且本页相关源码自上一基线未变。</p>
+      </div>
+      <div class="source-grid">
+        <article class="source-card">
+          <h3>首次蓝图、冻结与静态校验</h3>
+          <ul>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/simulation/SimulationScheduleServiceImpl.java"><code>SimulationScheduleServiceImpl#generateBlueprint</code></a>：首次蓝图事务主链。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/snapshot/SchedulePlanSnapshotBuilder.java"><code>SchedulePlanSnapshotBuilder</code></a>：冻结内容、1002 完整性和 Hash。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/snapshot/SchedulePlanSnapshotRestorer.java"><code>SchedulePlanSnapshotRestorer</code></a>：版本、JSON、Hash 和冻结字段恢复校验。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/SchedulePlanSnapshotServiceImpl.java"><code>SchedulePlanSnapshotServiceImpl</code></a>：active 查询、替换和落库后 Hash。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/TaskItemScheduleServiceImpl.java"><code>TaskItemScheduleServiceImpl</code></a>：执行事实门禁和动作行 snapshot ID 规范化。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/validation/ScheduleCommandStaticValidator.java"><code>ScheduleCommandStaticValidator</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/TaskStartupServiceImpl.java"><code>TaskStartupServiceImpl</code></a>：启动前 ADS 校验与 readiness 出口。</li>
+          </ul>
+        </article>
+        <article class="source-card">
+          <h3>执行期消费者与权威文档</h3>
+          <ul>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/claim/DispenseScanCommandFactory.java"><code>DispenseScanCommandFactory</code></a>：从 active snapshot 构造 1002。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/replan/ScheduleIncrementalReplanServiceImpl.java"><code>ScheduleIncrementalReplanServiceImpl</code></a>：当前重排推进 S2 和动作 ID 分离链路。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/resources/sql/tables.sql"><code>tables.sql</code></a>：snapshot、动作、重排事件与 active 唯一约束。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-02-freeze-snapshot-design.md"><code>simulation-schedule-02-freeze-snapshot-design.md</code></a>：冻结快照权威规则。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/2026-06-11-simulation-schedule-static-resource-validation-design.md"><code>simulation-schedule-static-resource-validation-design.md</code></a>：静态资源入口校验支撑矩阵。</li>
+            <li><a href="schedule-02-data-model-relations.html"><code>schedule-02-data-model-relations.html</code></a>：返回完整数据关系地图。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <footer>H03 · 冻结快照与静态校验 · 当前代码主链与权威 spec 冲突并列展示，不代表冲突已修复</footer>
+  </main>
+
+  <script>
+    const pathButtons = Array.from(document.querySelectorAll('.path-button'));
+    const flowItems = Array.from(document.querySelectorAll('.flow-item'));
+    const pathStatus = document.getElementById('path-status');
+    const labels = {
+      all: '全部内容',
+      blueprint: '首次蓝图',
+      protocol: '1002 消费',
+      replan: '运行中重排'
+    };
+
+    function selectPath(path) {
+      pathButtons.forEach((button) => {
+        const selected = button.dataset.filter === path;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+      });
+
+      flowItems.forEach((item) => {
+        const paths = (item.dataset.path || '').split(/\s+/).filter(Boolean);
+        const matched = path === 'all' || paths.includes(path);
+        item.classList.toggle('dimmed', !matched);
+        item.classList.toggle('selected', path !== 'all' && matched);
+      });
+
+      pathStatus.textContent = `当前显示：${labels[path]}`;
+    }
+
+    pathButtons.forEach((button) => {
+      button.addEventListener('click', () => selectPath(button.dataset.filter));
+    });
+  </script>
+</body>
+</html>

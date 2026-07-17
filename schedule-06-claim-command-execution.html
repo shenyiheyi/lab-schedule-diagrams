@@ -1,0 +1,1197 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>H06 · Claim 与命令执行</title>
+  <style>
+    :root {
+      --ink: #12213a;
+      --muted: #607086;
+      --line: #dbe5ef;
+      --line-strong: #b8c8d9;
+      --paper: #ffffff;
+      --canvas: #f2f6fa;
+      --navy: #0d203c;
+      --blue: #1769e0;
+      --blue-soft: #eaf3ff;
+      --green: #087a55;
+      --green-soft: #e8f8f1;
+      --orange: #b95708;
+      --orange-soft: #fff3e8;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --purple: #6d45c5;
+      --purple-soft: #f2edff;
+      --teal: #087a83;
+      --teal-soft: #e8f8f8;
+      --shadow: 0 16px 44px rgba(29, 52, 84, .09);
+      --shadow-small: 0 8px 22px rgba(29, 52, 84, .07);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 11% 4%, rgba(23, 105, 224, .11), transparent 26rem),
+        radial-gradient(circle at 88% 18%, rgba(109, 69, 197, .09), transparent 28rem),
+        var(--canvas);
+      font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      line-height: 1.6;
+    }
+
+    a { color: inherit; }
+
+    code {
+      padding: 2px 5px;
+      border-radius: 6px;
+      color: #183d72;
+      background: #edf4fc;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: .9em;
+      overflow-wrap: anywhere;
+    }
+
+    button,
+    a { -webkit-tap-highlight-color: transparent; }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 58px max(28px, calc((100vw - 1480px) / 2)) 48px;
+      color: #f8fbff;
+      background:
+        linear-gradient(128deg, rgba(13, 32, 60, .99), rgba(17, 61, 111, .96) 55%, rgba(74, 47, 145, .94));
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -100px;
+      bottom: -190px;
+      width: 520px;
+      height: 520px;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 50%;
+      box-shadow: 0 0 0 70px rgba(255,255,255,.025), 0 0 0 145px rgba(255,255,255,.02);
+      pointer-events: none;
+    }
+
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(310px, .8fr);
+      gap: 40px;
+      align-items: end;
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    .eyebrow,
+    .section-kicker,
+    .card-kicker,
+    .phase-label {
+      letter-spacing: .13em;
+      text-transform: uppercase;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .eyebrow { color: #82d7ff; }
+
+    h1 {
+      max-width: 920px;
+      margin: 13px 0 16px;
+      font-size: clamp(38px, 5.2vw, 72px);
+      line-height: 1.06;
+      letter-spacing: -.04em;
+    }
+
+    .hero-lead {
+      max-width: 860px;
+      margin: 0;
+      color: #cfdded;
+      font-size: clamp(16px, 1.7vw, 21px);
+    }
+
+    .hero-facts {
+      display: grid;
+      gap: 10px;
+    }
+
+    .hero-fact {
+      display: grid;
+      grid-template-columns: 78px 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 13px 15px;
+      border: 1px solid rgba(255,255,255,.13);
+      border-radius: 14px;
+      background: rgba(255,255,255,.075);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+
+    .hero-fact strong { color: #8ee8d5; }
+    .hero-fact span { color: #d9e6f5; }
+
+    .meta {
+      position: relative;
+      z-index: 1;
+      max-width: 1480px;
+      margin: 26px auto 0;
+      padding-top: 18px;
+      border-top: 1px solid rgba(255,255,255,.15);
+      color: #b9cbe0;
+      font-size: 12px;
+    }
+
+    .page-nav {
+      position: sticky;
+      z-index: 20;
+      top: 0;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 11px max(22px, calc((100vw - 1480px) / 2));
+      border-bottom: 1px solid rgba(184, 200, 217, .78);
+      background: rgba(255,255,255,.93);
+      box-shadow: 0 8px 28px rgba(29, 52, 84, .07);
+      backdrop-filter: blur(14px);
+      overflow-x: auto;
+    }
+
+    .page-nav a,
+    .filter-button,
+    .fact-button {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 12px;
+      color: #40526a;
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: .18s ease;
+    }
+
+    .page-nav a:hover,
+    .page-nav a:focus-visible,
+    .filter-button:hover,
+    .filter-button:focus-visible,
+    .fact-button:hover,
+    .fact-button:focus-visible {
+      border-color: var(--blue);
+      color: var(--blue);
+      outline: none;
+      transform: translateY(-1px);
+    }
+
+    .filter-button[aria-pressed="true"] {
+      border-color: var(--navy);
+      color: #fff;
+      background: var(--navy);
+    }
+
+    .nav-divider {
+      width: 1px;
+      height: 24px;
+      margin: 0 3px;
+      background: var(--line-strong);
+    }
+
+    .page {
+      width: min(1480px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 40px 0 64px;
+    }
+
+    section { scroll-margin-top: 82px; }
+    section + section { margin-top: 52px; }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, .7fr);
+      gap: 28px;
+      align-items: end;
+      margin-bottom: 20px;
+    }
+
+    .section-kicker { color: var(--blue); }
+
+    h2 {
+      margin: 5px 0 0;
+      font-size: clamp(27px, 3vw, 42px);
+      line-height: 1.15;
+      letter-spacing: -.025em;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.35;
+    }
+
+    p { margin: 0; }
+
+    .section-summary {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .panel,
+    .scope-card,
+    .fact-card,
+    .branch-card,
+    .rule-card,
+    .deviation-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .scope-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .scope-card { padding: 24px; }
+    .scope-card.primary { border-top: 5px solid var(--blue); }
+    .scope-card.boundary { border-top: 5px solid var(--purple); }
+    .card-kicker { color: var(--muted); }
+    .scope-card h3 { margin-top: 8px; font-size: 21px; }
+    .scope-card p { margin-top: 10px; color: var(--muted); }
+
+    .scope-list {
+      display: grid;
+      gap: 8px;
+      margin: 14px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .scope-list li {
+      position: relative;
+      padding-left: 19px;
+      color: #40526a;
+      font-size: 13px;
+    }
+
+    .scope-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: .66em;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--blue);
+    }
+
+    .boundary .scope-list li::before { background: var(--purple); }
+
+    .ownership-band {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .ownership-card {
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: #fff;
+    }
+
+    .ownership-card strong { display: block; margin-bottom: 5px; }
+    .ownership-card span { color: var(--muted); font-size: 13px; }
+    .ownership-card.action { border-left: 5px solid var(--orange); }
+    .ownership-card.command { border-left: 5px solid var(--blue); }
+
+    .execution-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(270px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .flow-panel {
+      padding: 18px;
+      overflow: visible;
+    }
+
+    .timeline-guide {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding: 13px 15px;
+      border: 1px solid #bfd7f6;
+      border-radius: 14px;
+      color: #174c88;
+      background: var(--blue-soft);
+      font-size: 12px;
+    }
+
+    .owner-legend,
+    .owner-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .owner-chip {
+      display: inline-flex;
+      padding: 4px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .06em;
+    }
+
+    .owner-chip.base { color: #075c45; background: #dff6ee; }
+    .owner-chip.control { color: #174c88; background: #e3efff; }
+    .owner-chip.mq { color: #5d3a9a; background: var(--purple-soft); }
+
+    .timeline-band {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fbfdff;
+    }
+
+    .timeline-band + .timeline-band { margin-top: 16px; }
+
+    .timeline-band-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(240px, .8fr);
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+
+    .band-index {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--blue);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .timeline-band-head h3 { font-size: 19px; }
+
+    .read-direction {
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      text-align: right;
+    }
+
+    .read-direction strong { color: var(--ink); }
+
+    .timeline-track {
+      display: flex;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .timeline-step {
+      position: relative;
+      flex: 1 1 0;
+      min-width: 0;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--blue);
+      border-radius: 14px;
+      background: #fff;
+      transition: opacity .18s ease, filter .18s ease, outline-color .18s ease;
+    }
+
+    .timeline-step[data-owner~="base"] { border-top-color: var(--teal); }
+    .timeline-step[data-owner~="mq"] { border-top-color: var(--purple); }
+
+    .timeline-step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      right: -14px;
+      width: 14px;
+      color: var(--blue);
+      background: #fbfdff;
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1;
+      text-align: center;
+      transform: translateY(-50%);
+    }
+
+    .timeline-step.sequence-end::after { display: none; }
+
+    .step-head {
+      display: flex;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .step-number {
+      display: inline-grid;
+      width: 30px;
+      height: 30px;
+      place-items: center;
+      border-radius: 9px;
+      color: #fff;
+      background: var(--navy);
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .step-kicker {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .timeline-step h4 { font-size: 14px; }
+
+    .timeline-step p {
+      margin-top: 8px;
+      color: #40526a;
+      font-size: 11px;
+    }
+
+    .step-result {
+      padding-top: 8px;
+      border-top: 1px dashed var(--line-strong);
+    }
+
+    .step-result strong { color: var(--ink); }
+
+    .band-transition {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      align-items: center;
+      margin: 12px 0 -4px;
+      color: var(--orange);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .band-transition::after { content: "↓"; font-size: 16px; }
+
+    .state-rail {
+      position: sticky;
+      top: 76px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .rail-card {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: var(--shadow-small);
+    }
+
+    .rail-card h3 { font-size: 15px; }
+
+    .state-stack {
+      display: grid;
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .state-pill {
+      padding: 8px 10px;
+      border-radius: 9px;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .state-pill.created { color: #654b00; background: #fff5c7; }
+    .state-pill.sending { color: #114d8f; background: var(--blue-soft); }
+    .state-pill.sent { color: #09603e; background: var(--green-soft); }
+    .state-pill.failed { color: #8f2017; background: var(--red-soft); }
+
+    .state-arrow { color: #93a2b3; text-align: center; font-size: 11px; }
+
+    .rail-list {
+      display: grid;
+      gap: 8px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .rail-list li {
+      padding: 8px 9px;
+      border-radius: 9px;
+      color: #5b3320;
+      background: var(--orange-soft);
+      font-size: 11px;
+    }
+
+    .rail-list li.failure {
+      color: #7e261f;
+      background: var(--red-soft);
+    }
+
+    .boundary-tags {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .boundary-tag {
+      padding: 6px 8px;
+      border-radius: 8px;
+      color: #5d3a9a;
+      background: var(--purple-soft);
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .future-boundary {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 14px;
+      padding: 14px 16px;
+      border: 1px dashed #a795d5;
+      border-radius: 14px;
+      color: #5b418d;
+      background: #faf8ff;
+      font-size: 12px;
+    }
+
+    .future-boundary strong { color: var(--purple); }
+
+    [data-topic][hidden] { display: none; }
+
+    .fact-dim {
+      opacity: .24;
+      filter: grayscale(.65);
+    }
+
+    .fact-focus {
+      outline: 3px solid var(--purple);
+      outline-offset: 3px;
+    }
+
+    .fact-toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .fact-toolbar span { color: var(--muted); font-size: 12px; }
+
+    .fact-button[aria-pressed="true"] {
+      border-color: var(--purple);
+      color: #fff;
+      background: var(--purple);
+    }
+
+    .fact-grid,
+    .branch-grid,
+    .rule-grid,
+    .deviation-grid,
+    .source-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .fact-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .branch-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 18px; }
+    .rule-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .deviation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .source-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .fact-card,
+    .branch-card,
+    .rule-card,
+    .deviation-card { padding: 20px; transition: opacity .18s ease, filter .18s ease, outline-color .18s ease; }
+
+    .fact-card.action { border-top: 5px solid var(--orange); }
+    .fact-card.command { border-top: 5px solid var(--blue); }
+    .fact-card.outbound { border-top: 5px solid var(--purple); }
+    .fact-card p,
+    .branch-card p,
+    .rule-card p,
+    .deviation-card p { margin-top: 9px; color: var(--muted); font-size: 13px; }
+
+    .fact-path {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 14px;
+    }
+
+    .fact-node {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .fact-arrow { color: #8da0b3; font-size: 11px; }
+
+    .subhead {
+      margin: 26px 0 12px;
+      font-size: 20px;
+    }
+
+    .branch-card { border-top: 4px solid var(--line-strong); }
+    .branch-card.waiting { border-top-color: var(--orange); background: #fffaf5; }
+    .branch-card.race { border-top-color: #8394a8; background: #fafcfe; }
+    .branch-card.build { border-top-color: #d99300; background: #fffdf5; }
+    .branch-card.rabbit { border-top-color: var(--red); background: #fff8f7; }
+    .branch-card.late { border-top-color: var(--purple); background: #fbf9ff; }
+
+    .branch-tag,
+    .rule-tag,
+    .deviation-tag {
+      display: inline-flex;
+      margin-bottom: 9px;
+      padding: 4px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: .08em;
+    }
+
+    .branch-tag { color: #4e6074; background: #edf2f7; }
+    .rule-tag { color: #174c88; background: var(--blue-soft); }
+    .deviation-tag { color: #8d251c; background: var(--red-soft); }
+
+    .rule-card { border-left: 4px solid var(--blue); }
+    .rule-card:nth-child(2n) { border-left-color: var(--teal); }
+    .rule-card:nth-child(3n) { border-left-color: var(--purple); }
+
+    .deviation-card.red { border-top: 5px solid var(--red); }
+    .deviation-card.orange { border-top: 5px solid var(--orange); }
+
+    .source-panel { padding: 22px; }
+
+    .source-link {
+      display: block;
+      min-width: 0;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      color: var(--ink);
+      background: #fbfdff;
+      text-decoration: none;
+      transition: .18s ease;
+    }
+
+    .source-link:hover,
+    .source-link:focus-visible {
+      border-color: var(--blue);
+      outline: none;
+      box-shadow: 0 9px 24px rgba(23, 105, 224, .1);
+      transform: translateY(-2px);
+    }
+
+    .source-link strong { display: block; font-size: 13px; }
+    .source-link span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 11px;
+      overflow-wrap: anywhere;
+    }
+
+    .source-note {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    footer {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px max(22px, calc((100vw - 1480px) / 2));
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      background: #fff;
+      font-size: 12px;
+    }
+
+    footer a { color: var(--blue); font-weight: 700; text-decoration: none; }
+
+    @media (max-width: 1180px) {
+      .branch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 900px) {
+      .hero-grid,
+      .section-head,
+      .execution-layout { grid-template-columns: 1fr; }
+      .hero-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .state-rail { position: static; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .fact-grid,
+      .rule-grid { grid-template-columns: 1fr; }
+      .scope-grid,
+      .deviation-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .hero { padding: 42px 20px 34px; }
+      .hero-grid { gap: 24px; }
+      .hero-facts,
+      .ownership-band,
+      .state-rail,
+      .branch-grid,
+      .source-grid { grid-template-columns: 1fr; }
+      .page { width: min(100% - 24px, 1480px); padding-top: 28px; }
+      section + section { margin-top: 40px; }
+      .timeline-guide,
+      .timeline-band-head { align-items: flex-start; grid-template-columns: 1fr; }
+      .timeline-guide { flex-direction: column; }
+      .read-direction { text-align: left; }
+      .timeline-track { flex-direction: column; }
+      .timeline-step { min-width: 0; }
+      .timeline-step:not(:last-child)::after {
+        content: "↓";
+        top: auto;
+        right: auto;
+        bottom: -17px;
+        left: 18px;
+        width: 18px;
+        background: #fbfdff;
+        transform: none;
+      }
+      footer { align-items: flex-start; flex-direction: column; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page-nav { position: static; box-shadow: none; }
+      .filter-button,
+      .fact-button { display: none; }
+      .page { width: 100%; padding: 20px 0; }
+      .hero { padding: 28px; }
+      .hero-grid,
+      .section-head,
+      .execution-layout { grid-template-columns: 1fr; }
+      .state-rail { position: static; grid-template-columns: repeat(3, 1fr); }
+      .timeline-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .timeline-step::after { display: none; }
+      .panel,
+      .scope-card,
+      .fact-card,
+      .branch-card,
+      .rule-card,
+      .deviation-card { break-inside: avoid; box-shadow: none; }
+      .fact-dim { opacity: 1; filter: none; }
+      .fact-focus { outline: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero" id="top">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow">SCHEDULE · H06 · CURRENT IMPLEMENTATION</span>
+        <h1>Claim 与命令执行</h1>
+        <p class="hero-lead">从可执行动作组到 RabbitMQ 发送事实：两次 CAS 分别保护动作组成与命令发送权，三条事实轨共同解释“现在发生了什么”。</p>
+      </div>
+      <div class="hero-facts" aria-label="页面输入输出">
+        <div class="hero-fact"><strong>输入</strong><span>待恢复的 CREATED 命令，或满足候选条件的 NOT_STARTED 动作组</span></div>
+        <div class="hero-fact"><strong>输出</strong><span>普通命令 SENT，或 BUILD_FAILED / RABBIT_FAILED 发送终态</span></div>
+        <div class="hero-fact"><strong>停止线</strong><span>broker 发送事实；设备业务结果由 H07 继续闭合</span></div>
+      </div>
+    </div>
+    <p class="meta">生成日期：2026-07-15 · 代码基线：<code>da791cd3300a6be726036a9dbd832f52909288a2</code> · 工作区无未提交 Java/XML/SQL/YAML 源码改动</p>
+  </header>
+
+  <nav class="page-nav" aria-label="页面导航">
+    <a href="#scope">范围</a>
+    <a href="#current-flow">当前主链</a>
+    <a href="#states">事实轨</a>
+    <a href="#design-rules">设计规则</a>
+    <a href="#deviations">偏差</a>
+    <a href="#sources">源码锚点</a>
+    <span class="nav-divider" aria-hidden="true"></span>
+    <a href="schedule-07-command-result-closure.html">H07 结果闭环 →</a>
+    <button class="filter-button" type="button" data-mode="all" aria-pressed="true">全部</button>
+    <button class="filter-button" type="button" data-mode="recovery" aria-pressed="false">恢复</button>
+    <button class="filter-button" type="button" data-mode="claim" aria-pressed="false">claim</button>
+    <button class="filter-button" type="button" data-mode="send" aria-pressed="false">发送</button>
+    <button class="filter-button" type="button" data-mode="failure" aria-pressed="false">失败</button>
+  </nav>
+
+  <main class="page">
+    <section id="scope">
+      <div class="section-head">
+        <div><span class="section-kicker">Scope</span><h2>本页回答什么</h2></div>
+        <p class="section-summary">只展开阶段二的动作 claim、命令固化和发送事实，不把 runtime 字段、设备业务结果或人工恢复挤进同一张图。</p>
+      </div>
+      <div class="scope-grid">
+        <article class="scope-card primary">
+          <span class="card-kicker">QUESTION</span>
+          <h3>谁能把哪些动作变成哪一条命令，并唯一取得发送权？</h3>
+          <ul class="scope-list">
+            <li>CREATED crash recovery 为什么优先于新动作扫描。</li>
+            <li>SQL 分组、Java guards、容量原子和整组租约如何协作。</li>
+            <li>Base 创建命令后，Control 为什么必须再次通过 SENDING CAS。</li>
+            <li>OUTBOUND、Rabbit confirm/return 和动作开始事实如何对齐。</li>
+          </ul>
+        </article>
+        <article class="scope-card boundary">
+          <span class="card-kicker">BOUNDARY</span>
+          <h3>下列专题只标停止线，不在 H06 展开</h3>
+          <ul class="scope-list">
+            <li>1002 扫码命令不走普通 poll；WASH_RETURN 是后台命令。</li>
+            <li>H07：设备结果、明细匹配和业务终态。</li>
+            <li>H08：latest runtime 字段矩阵和 gate reason。</li>
+            <li>H09/H12：超时暂停恢复、暂存 fallback 与清洗回流。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="current-flow">
+      <div class="section-head">
+        <div><span class="section-kicker">Current flow</span><h2>当前代码的三段横向顺序带</h2></div>
+        <p class="section-summary">先从上往下选阶段，再在每一段内从左往右读编号。责任方改用卡片标签表达，不再把 Base、Control、RabbitMQ/Device 当成横向阅读列。</p>
+      </div>
+
+      <div class="ownership-band">
+        <div class="ownership-card action"><strong>CAS ① · Action lease</strong><span>Base 对选中组的每条 <code>t_task_item_schedule</code> 加租约；锁数不符则全释放，本轮不创建命令。</span></div>
+        <div class="ownership-card command"><strong>CAS ② · Command send right</strong><span>发送前由 Base 复核 runtime 并将 <code>CREATED → SENDING</code>；未取得状态转换权时禁止 build 与 publish。</span></div>
+      </div>
+
+      <div class="execution-layout">
+        <div class="panel flow-panel">
+          <div class="timeline-guide">
+            <strong>阅读顺序：先看 0 → 1，再向下进入 2 → 6，最后进入 7 → 11；每一段内部都从左往右。</strong>
+            <div class="owner-legend" aria-label="责任方图例">
+              <span class="owner-chip base">BASE</span>
+              <span class="owner-chip control">CONTROL</span>
+              <span class="owner-chip mq">RABBITMQ / DEVICE</span>
+            </div>
+          </div>
+
+          <div class="timeline-band" data-topic="recovery claim send" aria-labelledby="recovery-band-title">
+            <div class="timeline-band-head">
+              <div><span class="band-index">Band 1 · 0–1</span><h3 id="recovery-band-title">恢复入口：先尝试复用 CREATED</h3></div>
+              <p class="read-direction"><strong>0 → 1，从左往右</strong><br>未恢复到可执行命令时，向下进入新动作 Claim。</p>
+            </div>
+            <div class="timeline-track">
+              <article class="timeline-step" id="trigger-job" data-sequence="0" data-owner="control base" data-topic="recovery claim send" data-fact="command">
+                <div class="step-head"><span class="step-number">0</span><div class="owner-chips"><span class="owner-chip control">CONTROL</span><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Trigger</span><h4>Job 触发全局 claim</h4>
+                <p>5 秒轮询或 wakeup 调用 base claim API，携带 owner、limit、leaseSeconds；同批命令逐条隔离异常。</p>
+                <p class="step-result"><strong>结果：</strong>wakeup 只加速，轮询仍兜底。</p>
+              </article>
+              <article class="timeline-step" id="created-recovery" data-sequence="1" data-owner="base control" data-topic="recovery" data-fact="action command">
+                <div class="step-head"><span class="step-number">1</span><div class="owner-chips"><span class="owner-chip base">BASE</span><span class="owner-chip control">CONTROL</span></div></div>
+                <span class="step-kicker">Recover</span><h4>CREATED 优先恢复</h4>
+                <p>先 abandon 过期 CREATED，再复核任务、replan、runtime、在途清洗并续租动作；命中后复用 command/items。</p>
+                <p class="step-result"><strong>结果：</strong>暂时被 gate 阻断只等待，不写失败。</p>
+              </article>
+            </div>
+            <div class="band-transition">没有可返回的 CREATED 命令，继续扫描新动作</div>
+          </div>
+
+          <div class="timeline-band" data-topic="claim failure" aria-labelledby="claim-band-title">
+            <div class="timeline-band-head">
+              <div><span class="band-index">Band 2 · 2–6</span><h3 id="claim-band-title">新动作 Claim：从候选组到 CREATED 命令</h3></div>
+              <p class="read-direction"><strong>2 → 6，从左往右</strong><br>这一段都在 Base 完成，Control 尚未获得发送权。</p>
+            </div>
+            <div class="timeline-track">
+              <article class="timeline-step" id="candidate-sql" data-sequence="2" data-owner="base" data-topic="claim" data-fact="action">
+                <div class="step-head"><span class="step-number">2</span><div class="owner-chips"><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Candidate</span><h4>分组候选 SQL</h4>
+                <p><code>NOT_STARTED + IN_ANALYSIS + claim_after 已到 + lease 空/过期</code>；limit 约束候选组数，再回取组内全部动作。</p>
+                <p class="step-result"><strong>结果：</strong>只是候选，还没有执行权。</p>
+              </article>
+              <article class="timeline-step" id="java-guards" data-sequence="3" data-owner="base" data-topic="claim failure" data-fact="action">
+                <div class="step-head"><span class="step-number">3</span><div class="owner-chips"><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Guards</span><h4>Java 二次过滤</h4>
+                <p>依次检查 replan、未完成前序、processing 不同批并发和其它在途 WASH；同 poll 已选批次也进入 session guard。</p>
+                <p class="step-result"><strong>结果：</strong>阻断是等待，不创建失败命令。</p>
+              </article>
+              <article class="timeline-step" id="capacity-selection" data-sequence="4" data-owner="base" data-topic="claim failure" data-fact="action">
+                <div class="step-head"><span class="step-number">4</span><div class="owner-chips"><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Capacity</span><h4>runtime 与原子容量</h4>
+                <p>先 gate，再按单杯或 <code>taskItemId + projectId</code> 完整子样组 FIFO 裁剪，选中子集随后再次 gate。</p>
+                <p class="step-result"><strong>结果：</strong>未容纳部分无锁、无命令。</p>
+              </article>
+              <article class="timeline-step" id="lease-cas" data-sequence="5" data-owner="base" data-topic="claim failure" data-fact="action">
+                <div class="step-head"><span class="step-number">5</span><div class="owner-chips"><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">CAS ①</span><h4>整组 Action lease</h4>
+                <p>逐行校验状态、任务、claim_after 与租约；成功数必须等于期望数，否则释放本轮已得租约。</p>
+                <p class="step-result"><strong>结果：</strong>数量不符是竞争未获权，不是失败。</p>
+              </article>
+              <article class="timeline-step" id="command-created" data-sequence="6" data-owner="base" data-topic="claim failure" data-fact="action command">
+                <div class="step-head"><span class="step-number">6</span><div class="owner-chips"><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Persist</span><h4>创建 command/items</h4>
+                <p>固化真实路径、itemKey、杯型和 batch scope；静态配置异常释放锁并记录 typed failure。</p>
+                <p class="step-result"><strong>结果：</strong>Command = CREATED；Action 仍是 NOT_STARTED + lease。</p>
+              </article>
+            </div>
+            <div class="band-transition">CREATED 命令已经持久化，交给 Control 竞争发送权</div>
+          </div>
+
+          <div class="timeline-band" data-topic="send failure" aria-labelledby="send-band-title">
+            <div class="timeline-band-head">
+              <div><span class="band-index">Band 3 · 7–11</span><h3 id="send-band-title">发送与回写：从 SENDING CAS 到 broker 事实</h3></div>
+              <p class="read-direction"><strong>7 → 11，从左往右</strong><br>责任从 Base/Control 交接到 RabbitMQ，再回写 Base 事实。</p>
+            </div>
+            <div class="timeline-track">
+              <article class="timeline-step" id="sending-cas" data-sequence="7" data-owner="control base" data-topic="send failure" data-fact="command">
+                <div class="step-head"><span class="step-number">7</span><div class="owner-chips"><span class="owner-chip control">CONTROL</span><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">CAS ②</span><h4>唯一取得发送权</h4>
+                <p>Control 先调用 Base 做 runtime 二次确认，再尝试 <code>CREATED → SENDING</code>；返回 false 立即 no-op。</p>
+                <p class="step-result"><strong>结果：</strong>未获权不得 build 或 publish。</p>
+              </article>
+              <article class="timeline-step" id="payload-build" data-sequence="8" data-owner="control base" data-topic="send failure" data-fact="command">
+                <div class="step-head"><span class="step-number">8</span><div class="owner-chips"><span class="owner-chip control">CONTROL</span><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Build</span><h4>生成 messageId 与 payload</h4>
+                <p>Control 按 commandType 选择 builder 并 validate/build；异常经 Base 唯一入口回写 BUILD_FAILED。</p>
+                <p class="step-result"><strong>结果：</strong>失败释放动作锁，尚无 OUTBOUND ledger。</p>
+              </article>
+              <article class="timeline-step" id="outbound-ledger" data-sequence="9" data-owner="control base" data-topic="send failure" data-fact="command outbound">
+                <div class="step-head"><span class="step-number">9</span><div class="owner-chips"><span class="owner-chip control">CONTROL</span><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Ledger</span><h4>OUTBOUND 先登记</h4>
+                <p>先记录 messageId 与 payload 审计事实；登记成功才允许 publish，登记失败回写 RABBIT_FAILED。</p>
+                <p class="step-result"><strong>结果：</strong>避免设备收到无法审计的命令。</p>
+              </article>
+              <article class="timeline-step" id="rabbit-publish" data-sequence="10" data-owner="control mq" data-topic="send failure" data-fact="command outbound">
+                <div class="step-head"><span class="step-number">10</span><div class="owner-chips"><span class="owner-chip control">CONTROL</span><span class="owner-chip mq">RABBITMQ</span></div></div>
+                <span class="step-kicker">Publish</span><h4>mandatory DIRECT publish</h4>
+                <p>同一 messageId 贯穿 payload、Rabbit messageId 与 header/correlation；broker 返回 confirm 或 mandatory return。</p>
+                <p class="step-result"><strong>结果：</strong>ack 只证明 broker 接收。</p>
+              </article>
+              <article class="timeline-step" id="send-result" data-sequence="11" data-owner="mq control base" data-topic="send failure" data-fact="action command outbound">
+                <div class="step-head"><span class="step-number">11</span><div class="owner-chips"><span class="owner-chip mq">RABBITMQ</span><span class="owner-chip control">CONTROL</span><span class="owner-chip base">BASE</span></div></div>
+                <span class="step-kicker">Writeback</span><h4>发送结果统一回写</h4>
+                <p>ack → SENT / RUNNING / PROCESSED；builder、ledger、sync、nack、return 分流为 BUILD_FAILED 或 RABBIT_FAILED。</p>
+                <p class="step-result"><strong>结果：</strong>晚到 return 可纠正 SENT 并回滚动作开始事实。</p>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <aside class="state-rail" aria-label="命令状态和异常语义">
+          <div class="rail-card" data-fact="command">
+            <h3>Command 状态轨</h3>
+            <div class="state-stack">
+              <div class="state-pill created">CREATED</div><div class="state-arrow">↓ 发送权 CAS</div>
+              <div class="state-pill sending">SENDING</div><div class="state-arrow">↓ confirm ack</div>
+              <div class="state-pill sent">SENT</div>
+              <div class="state-pill failed">BUILD_FAILED / RABBIT_FAILED</div>
+            </div>
+          </div>
+          <div class="rail-card">
+            <h3>五类分支</h3>
+            <ul class="rail-list">
+              <li>等待：不写失败</li>
+              <li>竞争：本轮未获权</li>
+              <li class="failure">构建：BUILD_FAILED</li>
+              <li class="failure">发送：RABBIT_FAILED</li>
+              <li class="failure">晚到 return：纠正 SENT</li>
+            </ul>
+          </div>
+          <div class="rail-card">
+            <h3>后续专题边界</h3>
+            <div class="boundary-tags">
+              <span class="boundary-tag">H07 设备结果</span><span class="boundary-tag">H08 runtime</span>
+              <span class="boundary-tag">H09 恢复</span><span class="boundary-tag">H12 杯流转</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="future-boundary"><strong>H06 停止线</strong><span>broker ack ≠ 设备执行成功；<a href="schedule-07-command-result-closure.html">设备结果由 H07 继续闭合</a>，H08/H09/H12 仍保留专题边界。</span></div>
+    </section>
+
+    <section id="states">
+      <div class="section-head">
+        <div><span class="section-kicker">Facts & branches</span><h2>三条事实轨与五类分支</h2></div>
+        <p class="section-summary">点击事实按钮可追踪主链写入点；再次点击同一按钮恢复全量视图。阶段筛选不会隐藏右侧状态轨和 H06 停止线。</p>
+      </div>
+      <div class="fact-toolbar" role="group" aria-label="事实高亮">
+        <span>高亮事实：</span>
+        <button class="fact-button" type="button" data-fact-mode="action" aria-pressed="false">Action</button>
+        <button class="fact-button" type="button" data-fact-mode="command" aria-pressed="false">Command</button>
+        <button class="fact-button" type="button" data-fact-mode="outbound" aria-pressed="false">Outbound</button>
+      </div>
+      <div class="fact-grid">
+        <article class="fact-card action" data-fact="action">
+          <span class="card-kicker">ACTION</span><h3>动作开始事实晚于 claim</h3>
+          <p>NOT_STARTED 无租约 → NOT_STARTED + lease → broker ack 后 RUNNING + actualStart；晚到 return 回滚到 NOT_STARTED + actualStart=null。</p>
+          <div class="fact-path"><span class="fact-node">NOT_STARTED</span><span class="fact-arrow">→ lease →</span><span class="fact-node">NOT_STARTED</span><span class="fact-arrow">→ ack →</span><span class="fact-node">RUNNING</span></div>
+        </article>
+        <article class="fact-card command" data-fact="command">
+          <span class="card-kicker">COMMAND</span><h3>发送权由状态 CAS 决定</h3>
+          <p>CREATED → SENDING → SENT；构建失败进入 BUILD_FAILED，ledger/Rabbit 失败进入 RABBIT_FAILED；SENT 只代表发送层成功。</p>
+          <div class="fact-path"><span class="fact-node">CREATED</span><span class="fact-arrow">→</span><span class="fact-node">SENDING</span><span class="fact-arrow">→</span><span class="fact-node">SENT</span></div>
+        </article>
+        <article class="fact-card outbound" data-fact="outbound">
+          <span class="card-kicker">OUTBOUND</span><h3>协议流水先于 Rabbit 发布</h3>
+          <p>builder 成功后先登记 → ack 后 PROCESSED；存在 ledger 的 Rabbit 失败关闭为 FAILED；builder 失败发生在 ledger 之前。</p>
+          <div class="fact-path"><span class="fact-node">REGISTERED</span><span class="fact-arrow">→ ack →</span><span class="fact-node">PROCESSED</span><span class="fact-arrow">／</span><span class="fact-node">FAILED</span></div>
+        </article>
+      </div>
+
+      <h3 class="subhead">分支必须区分：等待不是失败，竞争也不是失败</h3>
+      <div class="branch-grid">
+        <article class="branch-card waiting" data-topic="claim failure" data-fact="action"><span class="branch-tag">WAIT</span><h3>等待</h3><p>前序、replan、processing/wash guard、runtime 或容量不足。不写失败，保留后续重新评估机会。</p></article>
+        <article class="branch-card race" data-topic="claim send failure" data-fact="action command"><span class="branch-tag">RACE</span><h3>竞争未获权</h3><p>lease 数量不符时释放本轮锁；SENDING CAS 未成功时禁止 build/publish。两者都不是平台故障。</p></article>
+        <article class="branch-card build" data-topic="send failure" data-fact="action command"><span class="branch-tag">BUILD</span><h3>构建失败</h3><p>SENDING → BUILD_FAILED，释放关联动作锁并写审计事件；没有 OUTBOUND ledger。</p></article>
+        <article class="branch-card rabbit" data-topic="send failure" data-fact="action command outbound"><span class="branch-tag">RABBIT</span><h3>发送失败</h3><p>ledger 登记、同步发送、confirm nack 或 return 进入 RABBIT_FAILED；按 failureStage 决定是否关闭 ledger。</p></article>
+        <article class="branch-card late" data-topic="send failure" data-fact="action command outbound"><span class="branch-tag">LATE RETURN</span><h3>终态纠正</h3><p>return 晚于 ack 时，SENT 可纠正为 RABBIT_FAILED，同时回滚动作开始事实；主链命令进入任务级暂停边界。</p></article>
+      </div>
+    </section>
+
+    <section id="design-rules">
+      <div class="section-head">
+        <div><span class="section-kicker">Design rules</span><h2>不能被图形简化掉的六条规则</h2></div>
+        <p class="section-summary">规则来自 04/05 spec，并以当前代码落点说明；出现不一致时，主图仍展示当前实现，偏差区单独说明。</p>
+      </div>
+      <div class="rule-grid">
+        <article class="rule-card" data-fact="action command"><span class="rule-tag">OWNERSHIP</span><h3>两次 CAS 不合并</h3><p>Action lease 保护命令组成，CREATED → SENDING 保护发送权。跨服务职责不同，失败语义也不同。</p></article>
+        <article class="rule-card" data-fact="command outbound"><span class="rule-tag">OUTBOUND FIRST</span><h3>流水先于发布</h3><p>OUTBOUND 登记失败必须禁止 Rabbit publish，避免设备收到缺少协议审计的命令。</p></article>
+        <article class="rule-card" data-fact="action command outbound"><span class="rule-tag">ACK ≠ RESULT</span><h3>broker ack 不是设备成功</h3><p>SENT 和 RUNNING 只说明发送层成立；动作 SUCCEEDED/FAILED 必须等待 H07 的设备结果事务。</p></article>
+        <article class="rule-card" data-fact="action"><span class="rule-tag">ATOMIC CAPACITY</span><h3>容量裁剪不能拆原子</h3><p>WASH_IN 单杯原子，进处理/分析按 taskItemId + projectId 完整子样组原子；未选部分无锁无命令。</p></article>
+        <article class="rule-card" data-fact="action command"><span class="rule-tag">NO SILENT RECLAIM</span><h3>失败动作不普通重领</h3><p>候选 SQL 排除已关联 BUILD_FAILED、RABBIT_FAILED、TIMEOUT 的动作；恢复和显式重发归 H09。</p></article>
+        <article class="rule-card" data-fact="command"><span class="rule-tag">ENTRY TYPES</span><h3>1002 与 WASH_RETURN 不进普通 poll</h3><p>1002 由扫码工厂创建，WASH_RETURN 是后台命令；H06 只标入口性质，不混入九类轮询动作。</p></article>
+      </div>
+    </section>
+
+    <section id="deviations">
+      <div class="section-head">
+        <div><span class="section-kicker">Deviations</span><h2>当前文档与早期口径的已确认漂移</h2></div>
+        <p class="section-summary">这些卡片是制图取证结论，不在本页顺手修改业务代码或权威 spec。</p>
+      </div>
+      <div class="deviation-grid">
+        <article class="deviation-card red">
+          <span class="deviation-tag">SPEC DRIFT</span><h3>04 spec A.1 的动作状态释义已经过期</h3>
+          <p>旧表写 <code>0/1/2/3 = 未开始/进行中/完成/跳过</code>；当前枚举为 <code>NOT_STARTED/RUNNING/SUCCEEDED/FAILED/CANCELLED</code>（0-4）。H06 按当前枚举展示。</p>
+        </article>
+        <article class="deviation-card orange">
+          <span class="deviation-tag">EARLY FLOW DRIFT</span><h3>早期执行骨架覆盖不完整</h3>
+          <p>早期口径只有 SQL 候选、锁租约与 runtime/alarm gate，遗漏 CREATED 恢复、分组/前序/replan/processing guard、容量原子、二次 gate、OUTBOUND 先登记和 confirm/return 竞争。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div><span class="section-kicker">Sources</span><h2>源码、SQL 与权威 spec</h2></div>
+        <p class="section-summary">主图结论来自当前磁盘源码和 SQL；spec 用于核对设计规则与当前实现偏差。</p>
+      </div>
+      <div class="panel source-panel">
+        <div class="source-grid">
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-control-service/src/main/java/com/py/lab/control/schedule/execution/ScheduleExecutionJob.java"><strong>ScheduleExecutionJob</strong><span>5 秒轮询、wakeup 入口与逐命令隔离执行</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/claim/CreatedCommandClaimer.java"><strong>CreatedCommandClaimer</strong><span>CREATED crash recovery、过滤与动作续租</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/resources/mapper/TaskItemScheduleMapper.xml"><strong>TaskItemScheduleMapper.xml</strong><span>候选分组 SQL、失败命令排除与 action lease CAS</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/ScheduleActionClaimServiceImpl.java"><strong>ScheduleActionClaimServiceImpl</strong><span>guards、容量裁剪、整组锁和 command/items 创建</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-control-service/src/main/java/com/py/lab/control/schedule/execution/ScheduleCommandExecutor.java"><strong>ScheduleCommandExecutor</strong><span>SENDING CAS、builder、OUTBOUND 与 Rabbit 发布编排</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/ScheduleCommandSendResultHandler.java"><strong>ScheduleCommandSendResultHandler</strong><span>SENT、BUILD_FAILED、RABBIT_FAILED 与晚到 return 纠正</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/fact/TaskItemScheduleFactWriter.java"><strong>TaskItemScheduleFactWriter</strong><span>broker ack 后动作开始事实与晚到 return 回滚</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-control-service/src/main/java/com/py/lab/control/mq/publisher/InstrumentCommandPublisher.java"><strong>InstrumentCommandPublisher</strong><span>mandatory publish、confirm ack/nack 与 returns callback</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-04-action-communication-design.md"><strong>04 action communication design</strong><span>命令所有权、发送状态与协议事实规则</span></a>
+          <a class="source-link" href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-05-runtime-gate-design.md"><strong>05 runtime gate design</strong><span>claim 前与发送前的统一 gate 规则</span></a>
+        </div>
+        <p class="source-note">本页生成时 CodeGraph 索引为最新；代码基线为 <code>da791cd3300a6be726036a9dbd832f52909288a2</code>。工作区已有文档和历史资产变更，但没有未提交 Java/XML/SQL/YAML 源码改动。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span><a href="schedule-05-phase1-phase2-flow.html">← H05 一阶段到二阶段</a> · <a href="schedule-00-overview.html">返回 H00 总览</a> · <a href="schedule-07-command-result-closure.html">H07 命令结果闭环 →</a></span>
+    <span>H06 · 当前实现快照 · 2026-07-15</span>
+  </footer>
+
+  <script>
+    const stageButtons = [...document.querySelectorAll('[data-mode]')];
+    const factButtons = [...document.querySelectorAll('[data-fact-mode]')];
+    const topicNodes = [...document.querySelectorAll('[data-topic]')];
+    const factNodes = [...document.querySelectorAll('[data-fact]')];
+    const timelineTracks = [...document.querySelectorAll('.timeline-track')];
+    let activeStage = 'all';
+    let activeFact = null;
+
+    function applyView() {
+      topicNodes.forEach((node) => {
+        const topics = node.dataset.topic.split(/\s+/);
+        node.hidden = activeStage !== 'all' && !topics.includes(activeStage);
+      });
+      timelineTracks.forEach((track) => {
+        const steps = [...track.querySelectorAll('.timeline-step')];
+        steps.forEach((step) => step.classList.remove('sequence-end'));
+        const visibleSteps = steps.filter((step) => !step.hidden);
+        if (visibleSteps.length > 0) {
+          visibleSteps[visibleSteps.length - 1].classList.add('sequence-end');
+        }
+      });
+      factNodes.forEach((node) => {
+        const facts = node.dataset.fact.split(/\s+/);
+        node.classList.toggle('fact-focus', activeFact !== null && facts.includes(activeFact));
+        node.classList.toggle('fact-dim', activeFact !== null && !facts.includes(activeFact));
+      });
+      stageButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mode === activeStage)));
+      factButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.factMode === activeFact)));
+    }
+
+    function applyStageFilter(mode) {
+      activeStage = mode;
+      applyView();
+    }
+
+    function toggleFact(mode) {
+      activeFact = activeFact === mode ? null : mode;
+      applyView();
+    }
+
+    stageButtons.forEach((button) => button.addEventListener('click', () => applyStageFilter(button.dataset.mode)));
+    factButtons.forEach((button) => button.addEventListener('click', () => toggleFact(button.dataset.factMode)));
+    applyView();
+  </script>
+</body>
+</html>

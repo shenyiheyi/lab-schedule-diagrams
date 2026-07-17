@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>H02 · 调度数据模型关系</title>
+  <style>
+    :root {
+      --ink: #132238;
+      --muted: #5f6f85;
+      --line: #dce5f0;
+      --line-strong: #b8c7da;
+      --paper: #ffffff;
+      --canvas: #f3f7fb;
+      --navy: #10213d;
+      --blue: #1769e0;
+      --blue-soft: #eaf3ff;
+      --orange: #b95708;
+      --orange-soft: #fff3e8;
+      --red: #b42318;
+      --red-soft: #fff0ee;
+      --purple: #6d45c5;
+      --purple-soft: #f2edff;
+      --green: #087a55;
+      --green-soft: #eaf8f2;
+      --shadow: 0 16px 44px rgba(29, 52, 84, .09);
+      --shadow-small: 0 8px 22px rgba(29, 52, 84, .07);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--canvas);
+    }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 0%, rgba(23, 105, 224, .09), transparent 28%),
+        radial-gradient(circle at 96% 12%, rgba(109, 69, 197, .09), transparent 26%),
+        var(--canvas);
+      font-family: Inter, "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    a { color: inherit; }
+    button, input { font: inherit; }
+    code { font-family: "Cascadia Code", Consolas, monospace; }
+
+    .skip-link {
+      position: fixed;
+      z-index: 100;
+      top: 8px;
+      left: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--navy);
+      transform: translateY(-160%);
+    }
+
+    .skip-link:focus { transform: translateY(0); }
+
+    .page {
+      width: min(1500px, calc(100% - 40px));
+      margin: 24px auto 72px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 5vw, 62px);
+      border-radius: 30px;
+      color: #fff;
+      background:
+        linear-gradient(135deg, rgba(14, 37, 72, .98), rgba(48, 49, 130, .95) 56%, rgba(105, 58, 169, .92)),
+        var(--navy);
+      box-shadow: 0 28px 74px rgba(18, 42, 82, .24);
+    }
+
+    .hero::before,
+    .hero::after {
+      position: absolute;
+      content: "";
+      border: 1px solid rgba(255, 255, 255, .12);
+      border-radius: 50%;
+    }
+
+    .hero::before {
+      width: 420px;
+      height: 420px;
+      top: -245px;
+      right: -60px;
+      box-shadow: 0 0 0 58px rgba(255, 255, 255, .035);
+    }
+
+    .hero::after {
+      width: 220px;
+      height: 220px;
+      right: 18%;
+      bottom: -185px;
+      box-shadow: 0 0 0 44px rgba(255, 255, 255, .03);
+    }
+
+    .eyebrow,
+    .legend-item,
+    .key-badge,
+    .relation-kind,
+    .table-role,
+    .constraint-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border-radius: 999px;
+      font-weight: 750;
+    }
+
+    .eyebrow {
+      position: relative;
+      z-index: 1;
+      padding: 6px 12px;
+      border: 1px solid rgba(255, 255, 255, .28);
+      background: rgba(255, 255, 255, .1);
+      font-size: 13px;
+      letter-spacing: .08em;
+    }
+
+    .hero h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 1000px;
+      margin: 20px 0 12px;
+      font-size: clamp(34px, 5.4vw, 66px);
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 1;
+      max-width: 1000px;
+      margin: 0;
+      color: rgba(255, 255, 255, .83);
+      font-size: clamp(15px, 1.8vw, 18px);
+    }
+
+    .hero-metrics {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 32px;
+    }
+
+    .metric {
+      min-height: 106px;
+      padding: 17px;
+      border: 1px solid rgba(255, 255, 255, .18);
+      border-radius: 17px;
+      background: rgba(255, 255, 255, .1);
+      backdrop-filter: blur(10px);
+    }
+
+    .metric strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 24px;
+      line-height: 1.25;
+    }
+
+    .metric span { color: rgba(255, 255, 255, .72); font-size: 13px; }
+
+    .sticky-nav {
+      position: sticky;
+      z-index: 30;
+      top: 10px;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      overflow-x: auto;
+      margin: 18px 0 32px;
+      padding: 10px;
+      border: 1px solid rgba(220, 229, 240, .92);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, .9);
+      box-shadow: var(--shadow-small);
+      backdrop-filter: blur(14px);
+    }
+
+    .sticky-nav a {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: #45566d;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 750;
+    }
+
+    .sticky-nav a:hover,
+    .sticky-nav a:focus-visible {
+      color: var(--blue);
+      background: var(--blue-soft);
+      outline: none;
+    }
+
+    section {
+      margin-top: 38px;
+      scroll-margin-top: 90px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      align-items: flex-end;
+      margin-bottom: 17px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: clamp(25px, 3vw, 34px);
+      line-height: 1.22;
+      letter-spacing: -.025em;
+    }
+
+    .section-head p {
+      max-width: 760px;
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .scope-card,
+    .table-card,
+    .focus-card,
+    .side-card,
+    .matrix-card,
+    .rule-card,
+    .source-card,
+    .relation-note,
+    .ownership-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: var(--shadow-small);
+    }
+
+    .scope-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr 1fr;
+      gap: 14px;
+    }
+
+    .scope-card { padding: 22px; }
+    .scope-card.primary { border-top: 4px solid var(--blue); }
+    .scope-card.out { border-top: 4px solid #8593a6; }
+    .scope-card.truth { border-top: 4px solid var(--purple); }
+
+    .scope-card h3,
+    .focus-card h3,
+    .side-card h3,
+    .matrix-card h3,
+    .rule-card h3,
+    .source-card h3,
+    .ownership-card h3 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+
+    .scope-card p,
+    .focus-card p,
+    .side-card p,
+    .matrix-card p,
+    .rule-card p,
+    .source-card p,
+    .ownership-card p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .compact-list {
+      margin: 12px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+    }
+
+    .compact-list li + li { margin-top: 5px; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .legend-item {
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: #44566e;
+      font-size: 12px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--blue);
+    }
+
+    .dot.fact { background: var(--purple); }
+    .dot.warn { background: var(--orange); }
+    .dot.fail { background: var(--red); }
+    .dot.logical { border: 2px dashed #71849c; background: transparent; }
+
+    .search-toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 255, 255, .84);
+    }
+
+    .relation-search {
+      width: min(520px, 100%);
+      padding: 10px 12px;
+      border: 1px solid #cbd8e8;
+      border-radius: 10px;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    .relation-search:focus {
+      border-color: var(--blue);
+      outline: 3px solid rgba(23, 105, 224, .13);
+    }
+
+    .search-result { color: var(--muted); font-size: 12px; }
+
+    .model-board {
+      overflow: hidden;
+      border: 1px solid #cfdbeb;
+      border-radius: 24px;
+      background: rgba(255, 255, 255, .88);
+      box-shadow: var(--shadow);
+    }
+
+    .model-lane {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr);
+      min-width: 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .model-lane:last-child { border-bottom: 0; }
+
+    .lane-side {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      padding: 20px 16px;
+      border-right: 1px solid var(--line);
+      background: #f8fafc;
+    }
+
+    .lane-side strong { font-size: 15px; }
+    .lane-side span { color: var(--muted); font-size: 12px; }
+    .lane-content { min-width: 0; padding: 20px; }
+
+    .table-row {
+      display: grid;
+      grid-template-columns: minmax(200px, 1fr) 96px minmax(200px, 1fr) 96px minmax(200px, 1fr);
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .table-row.four {
+      grid-template-columns: minmax(190px, 1fr) 74px minmax(190px, 1fr) 74px minmax(190px, 1fr) 74px minmax(190px, 1fr);
+    }
+
+    .sample-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .sample-grid + .sample-grid { margin-top: 14px; }
+
+    .table-card {
+      position: relative;
+      min-width: 0;
+      padding: 16px;
+      border-top: 4px solid var(--purple);
+      box-shadow: none;
+    }
+
+    .table-card[hidden],
+    .relation-note[hidden] { display: none; }
+
+    .table-card.core { border-top-color: var(--blue); }
+    .table-card.warning { border-top-color: var(--orange); }
+    .table-card.failure { border-top-color: var(--red); }
+
+    .table-role {
+      padding: 3px 8px;
+      color: var(--purple);
+      background: var(--purple-soft);
+      font-size: 10px;
+    }
+
+    .table-role.core { color: #1a5baa; background: var(--blue-soft); }
+    .table-role.warn { color: #8a430d; background: var(--orange-soft); }
+    .table-role.fail { color: var(--red); background: var(--red-soft); }
+
+    .table-card h3 {
+      overflow-wrap: anywhere;
+      margin: 10px 0 4px;
+      color: #3f2a78;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    .table-card.core h3 { color: #164f9d; }
+    .table-card p { margin: 0; color: var(--muted); font-size: 12px; }
+
+    .field-list {
+      display: grid;
+      gap: 5px;
+      margin-top: 12px;
+    }
+
+    .field-list code {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid #e2d9f6;
+      border-radius: 8px;
+      color: #5a36a6;
+      background: #faf8ff;
+      font-size: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .table-card.core .field-list code {
+      border-color: #d3e2f7;
+      color: #24558f;
+      background: #f7fbff;
+    }
+
+    .field-list small { color: #78869a; font-family: inherit; }
+
+    .relation-note {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      padding: 10px 8px;
+      border-style: dashed;
+      border-color: var(--line-strong);
+      border-radius: 14px;
+      text-align: center;
+      box-shadow: none;
+    }
+
+    .relation-note::before,
+    .relation-note::after {
+      position: absolute;
+      top: 50%;
+      width: 12px;
+      border-top: 2px dashed #8090a5;
+      content: "";
+    }
+
+    .relation-note::before { left: -12px; }
+    .relation-note::after { right: -12px; }
+
+    .relation-note code {
+      color: #445a76;
+      font-size: 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .relation-kind {
+      align-self: center;
+      margin-bottom: 6px;
+      padding: 3px 7px;
+      color: #596b82;
+      background: #eef2f7;
+      font-size: 9px;
+    }
+
+    .relation-note.optional { border-color: #e1b887; background: #fffaf3; }
+    .relation-note.optional .relation-kind { color: #8a430d; background: var(--orange-soft); }
+
+    .lane-caption {
+      margin: 14px 0 0;
+      padding: 12px 14px;
+      border-left: 4px solid var(--purple);
+      border-radius: 0 12px 12px 0;
+      color: #4e5573;
+      background: #f7f3ff;
+      font-size: 13px;
+    }
+
+    .focus-flow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 92px minmax(0, 1fr) 92px minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .focus-card {
+      position: relative;
+      min-height: 235px;
+      padding: 22px;
+      border-top: 5px solid var(--purple);
+    }
+
+    .focus-card.command { border-top-color: var(--blue); }
+    .focus-card.detail { border-top-color: var(--purple); }
+    .focus-card.action { border-top-color: var(--green); }
+
+    .focus-number {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      margin-bottom: 12px;
+      border-radius: 11px;
+      color: #fff;
+      background: var(--purple);
+      font-weight: 900;
+    }
+
+    .focus-card.command .focus-number { background: var(--blue); }
+    .focus-card.action .focus-number { background: var(--green); }
+
+    .focus-card code {
+      display: block;
+      margin-top: 12px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      color: #4d367c;
+      background: var(--purple-soft);
+      font-size: 11px;
+      overflow-wrap: anywhere;
+    }
+
+    .focus-arrow {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      color: #71849e;
+      text-align: center;
+    }
+
+    .focus-arrow strong { font-size: 26px; }
+    .focus-arrow span { color: var(--muted); font-size: 10px; line-height: 1.35; }
+
+    .answer-banner {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 14px;
+      align-items: start;
+      margin-top: 16px;
+      padding: 20px;
+      border: 1px solid #bfe5d5;
+      border-radius: var(--radius);
+      background: var(--green-soft);
+    }
+
+    .answer-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      color: #fff;
+      background: var(--green);
+      font-weight: 900;
+    }
+
+    .answer-banner h3 { margin: 0 0 5px; font-size: 21px; }
+    .answer-banner p { margin: 0; color: #3e6558; }
+
+    .side-grid,
+    .rule-grid,
+    .source-grid,
+    .ownership-grid {
+      display: grid;
+      gap: 14px;
+    }
+
+    .side-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .source-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ownership-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .side-card,
+    .rule-card,
+    .source-card,
+    .ownership-card { padding: 20px; }
+
+    .side-card.plan { border-top: 4px solid var(--purple); }
+    .side-card.result { border-top: 4px solid var(--green); }
+    .side-card.runtime { border-top: 4px solid var(--red); }
+
+    .mini-chain {
+      display: grid;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .mini-node {
+      position: relative;
+      padding: 10px 12px;
+      border: 1px solid #ded3f8;
+      border-radius: 11px;
+      color: #4c3d70;
+      background: #faf8ff;
+      font-family: "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .mini-node + .mini-node::before {
+      position: absolute;
+      top: -12px;
+      left: 21px;
+      color: #8191a6;
+      content: "⋮";
+      font-weight: 900;
+    }
+
+    .mini-node.result { border-color: #bfe1d3; color: #176748; background: var(--green-soft); }
+    .mini-node.runtime { border-color: #edc8c3; color: #8c2c23; background: var(--red-soft); }
+    .mini-node.warn { border-color: #efd0b3; color: #82400c; background: var(--orange-soft); }
+
+    .constraint-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: #fff;
+      box-shadow: var(--shadow-small);
+    }
+
+    .constraint-table {
+      width: 100%;
+      min-width: 980px;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .constraint-table th,
+    .constraint-table td {
+      padding: 13px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .constraint-table th {
+      color: #41536b;
+      background: #f4f7fb;
+      font-size: 12px;
+      letter-spacing: .02em;
+    }
+
+    .constraint-table tr:last-child td { border-bottom: 0; }
+    .constraint-table code { color: #4e347d; font-size: 11px; overflow-wrap: anywhere; }
+
+    .constraint-badge {
+      padding: 3px 7px;
+      color: #58697d;
+      background: #edf1f6;
+      font-size: 9px;
+      white-space: nowrap;
+    }
+
+    .constraint-badge.optional { color: #8a430d; background: var(--orange-soft); }
+    .constraint-badge.unique { color: var(--green); background: var(--green-soft); }
+    .constraint-badge.gap { color: var(--red); background: var(--red-soft); }
+
+    .ownership-path {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px;
+      margin-top: 16px;
+    }
+
+    .ownership-card {
+      position: relative;
+      border-top: 4px solid var(--purple);
+    }
+
+    .ownership-card:not(:last-child)::after {
+      position: absolute;
+      top: 50%;
+      right: -23px;
+      color: #7e91aa;
+      content: "→";
+      font-size: 23px;
+      font-weight: 900;
+      transform: translateY(-50%);
+    }
+
+    .ownership-card strong {
+      display: block;
+      margin-top: 10px;
+      color: #4d367c;
+      font-family: "Cascadia Code", Consolas, monospace;
+      overflow-wrap: anywhere;
+    }
+
+    .rule-card.design { border-left: 4px solid var(--blue); }
+    .rule-card.current { border-left: 4px solid var(--purple); }
+    .rule-card.warning { border-left: 4px solid var(--orange); }
+
+    .rule-no {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      margin-bottom: 10px;
+      border-radius: 9px;
+      color: #fff;
+      background: var(--blue);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .deviation-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 14px;
+    }
+
+    .deviation-card {
+      padding: 20px;
+      border: 1px solid #ead6b8;
+      border-radius: var(--radius);
+      background: #fffaf3;
+    }
+
+    .deviation-card.gap { border-color: #efc6c1; background: var(--red-soft); }
+    .deviation-card.safe { border-color: #bfe5d5; background: var(--green-soft); }
+    .deviation-card h3 { margin: 0 0 6px; font-size: 20px; }
+    .deviation-card p { margin: 0; color: var(--muted); }
+
+    .source-card ul { margin: 12px 0 0; padding-left: 20px; color: var(--muted); }
+    .source-card li + li { margin-top: 7px; }
+
+    .source-card a {
+      color: #1c5fbd;
+      font-weight: 750;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    .source-card code { color: #3d5473; overflow-wrap: anywhere; }
+
+    .empty-message {
+      display: none;
+      padding: 18px;
+      border: 1px dashed #c5d1df;
+      border-radius: 14px;
+      color: var(--muted);
+      text-align: center;
+      background: #fff;
+    }
+
+    footer {
+      margin-top: 42px;
+      padding: 22px 0;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      text-align: center;
+      font-size: 13px;
+    }
+
+    @media (max-width: 1180px) {
+      .hero-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .scope-grid { grid-template-columns: 1fr 1fr; }
+      .scope-card.primary { grid-column: 1 / -1; }
+      .table-row,
+      .table-row.four { grid-template-columns: 1fr; }
+      .relation-note::before,
+      .relation-note::after { display: none; }
+      .relation-note { min-height: 78px; }
+      .focus-flow { grid-template-columns: 1fr 70px 1fr 70px 1fr; }
+      .side-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 820px) {
+      .page { width: min(100% - 22px, 1500px); margin-top: 11px; }
+      .hero { padding: 28px 22px; border-radius: 22px; }
+      .hero-metrics,
+      .scope-grid,
+      .sample-grid,
+      .rule-grid,
+      .source-grid,
+      .ownership-grid,
+      .ownership-path,
+      .deviation-grid { grid-template-columns: 1fr; }
+      .scope-card.primary { grid-column: auto; }
+      .section-head { display: block; }
+      .section-head p { margin-top: 8px; }
+      .model-lane { grid-template-columns: 1fr; }
+      .lane-side { border-right: 0; border-bottom: 1px solid var(--line); }
+      .focus-flow { grid-template-columns: 1fr; }
+      .focus-arrow { min-height: 65px; }
+      .focus-arrow strong { transform: rotate(90deg); }
+      .search-toolbar { align-items: stretch; flex-direction: column; }
+      .relation-search { width: 100%; }
+      .ownership-card:not(:last-child)::after { display: none; }
+      .answer-banner { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: A4 landscape; margin: 9mm; }
+      html, body { background: #fff !important; }
+      body { color: #111; font-size: 9pt; }
+      .page { width: 100%; margin: 0; }
+      .hero { padding: 20px; box-shadow: none; print-color-adjust: exact; }
+      .hero h1 { font-size: 28pt; }
+      .sticky-nav,
+      .search-toolbar,
+      .skip-link { display: none !important; }
+      section { margin-top: 20px; break-inside: auto; }
+      .scope-card,
+      .table-card,
+      .focus-card,
+      .side-card,
+      .matrix-card,
+      .rule-card,
+      .source-card,
+      .relation-note,
+      .ownership-card,
+      .constraint-wrap,
+      .model-board { box-shadow: none; break-inside: avoid; }
+      .model-lane { grid-template-columns: 115px minmax(0, 1fr); }
+      .table-row { grid-template-columns: minmax(150px, 1fr) 72px minmax(150px, 1fr) 72px minmax(150px, 1fr); }
+      .table-row.four { grid-template-columns: minmax(130px, 1fr) 58px minmax(130px, 1fr) 58px minmax(130px, 1fr) 58px minmax(130px, 1fr); }
+      .focus-flow { grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr) 70px minmax(0, 1fr); }
+      a { text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#current-flow">跳到核心数据关系</a>
+  <main class="page">
+    <header class="hero" id="top">
+      <span class="eyebrow">SCHEDULE ARCHITECTURE · H02</span>
+      <h1>调度数据模型关系</h1>
+      <p class="hero-copy">把样品、任务、冻结快照、动作、父命令、命令明细、协议消息和异常事实放到同一张阅读地图中。所有跨表关系均按当前代码与 SQL 标注，不把逻辑关联伪装成物理外键。</p>
+      <div class="hero-metrics" aria-label="页面元数据">
+        <div class="metric"><strong>2026-07-14</strong><span>核对日期 · Asia/Shanghai</span></div>
+        <div class="metric"><strong>da791cd3</strong><span>代码基线 commit</span></div>
+        <div class="metric"><strong>源码干净</strong><span>无未提交 Java / XML / SQL / YAML 改动</span></div>
+        <div class="metric"><strong>0 个物理外键</strong><span>当前 tables.sql；跨表关系由代码和业务键维护</span></div>
+      </div>
+    </header>
+
+    <nav class="sticky-nav" aria-label="页面导航">
+      <a href="schedule-00-overview.html">返回 H00</a>
+      <a href="schedule-01-sample-inbound-startup.html">← H01</a>
+      <a href="schedule-03-freeze-snapshot-validation.html">H03 →</a>
+      <a href="#scope">范围</a>
+      <a href="#current-flow">核心关系</a>
+      <a href="#command-detail-action">父命令/明细/动作</a>
+      <a href="#side-facts">旁路事实</a>
+      <a href="#states">字段与约束</a>
+      <a href="#design-rules">设计规则</a>
+      <a href="#deviations">偏差</a>
+      <a href="#sources">来源</a>
+      <a href="#top">顶部</a>
+    </nav>
+
+    <section id="scope">
+      <div class="section-head">
+        <div><h2>这页回答什么</h2></div>
+        <p>H02 统一后续页面的数据术语；它是关系地图，不是数据库字典，也不替代 08 字段所有权规范。</p>
+      </div>
+      <div class="scope-grid">
+        <article class="scope-card primary">
+          <h3>回答：事实如何串起来</h3>
+          <p>从样品和入库位置，到任务、任务项、冻结计划、动作、物理命令、协议流水和结果事实。</p>
+          <ul class="compact-list">
+            <li>解释 <code>task_code</code>、<code>task_item_id</code>、<code>plan_snapshot_id</code>。</li>
+            <li>解释 <code>command_id</code>、<code>schedule_id</code> 和 runtime target。</li>
+            <li>直接回答父命令、命令明细、动作分别是哪张表。</li>
+          </ul>
+        </article>
+        <article class="scope-card out">
+          <h3>不展开：专项流程</h3>
+          <p>不画完整动作状态机、协议成功/失败矩阵、排产算法、资源容量、暂停恢复和重排事务步骤。</p>
+          <ul class="compact-list">
+            <li>命令闭环进入 H07。</li>
+            <li>runtime 与恢复进入 H08-H09。</li>
+            <li>追加重排进入 H10。</li>
+          </ul>
+        </article>
+        <article class="scope-card truth">
+          <h3>关系阅读规则</h3>
+          <p>紫色表示表和持久化事实；虚线只表示代码或业务维护的关联，不代表数据库引用完整性。</p>
+          <ul class="compact-list">
+            <li>唯一索引单独标注。</li>
+            <li>可空键明确标注“可空”。</li>
+            <li>字段所有权与执行期权威值分开说明。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="current-flow">
+      <div class="section-head">
+        <div><h2>当前代码核心数据关系</h2></div>
+        <p>搜索会过滤表卡和关系说明；按 <code>/</code> 聚焦搜索框，按 <code>Esc</code> 清空。</p>
+      </div>
+      <div class="legend" aria-label="视觉语义图例">
+        <span class="legend-item"><span class="dot fact"></span>持久化表/冻结事实</span>
+        <span class="legend-item"><span class="dot"></span>当前执行主链</span>
+        <span class="legend-item"><span class="dot logical"></span>逻辑关联，不是物理外键</span>
+        <span class="legend-item"><span class="dot warn"></span>可空或约束缺口</span>
+        <span class="legend-item"><span class="dot fail"></span>异常/阻断事实</span>
+      </div>
+      <div class="search-toolbar">
+        <label for="relation-search"><strong>查找表或字段</strong></label>
+        <input class="relation-search" id="relation-search" type="search" placeholder="例如：schedule_id、快照、报警、样品框" autocomplete="off">
+        <span class="search-result" id="search-result" aria-live="polite">显示全部关系卡</span>
+      </div>
+
+      <div class="model-board">
+        <div class="model-lane">
+          <div class="lane-side"><strong>样品与位置</strong><span>普通样品 / 质控样</span></div>
+          <div class="lane-content">
+            <div class="sample-grid" aria-label="多态对象来源">
+              <article class="table-card searchable" data-search="t_sample 普通样品 id sample_code status analysis_category_id">
+                <span class="table-role">样品事实</span>
+                <h3>t_sample</h3>
+                <p>普通样品主事实。</p>
+                <div class="field-list"><code>id <small>PK</small></code><code>sample_code <small>普通索引</small></code><code>status</code></div>
+              </article>
+              <article class="table-card searchable" data-search="t_quality_control_sample 质控样 qc_sample_id sample_code status">
+                <span class="table-role">质控样事实</span>
+                <h3>t_quality_control_sample</h3>
+                <p>质控样主事实；任务项通过独立字段引用。</p>
+                <div class="field-list"><code>id <small>PK</small></code><code>sample_code <small>普通索引</small></code><code>status</code></div>
+              </article>
+            </div>
+            <div class="sample-grid" aria-label="多态位置事实">
+              <article class="table-card searchable" data-search="t_sample_frame_slot item_type sample_id frame_id hole_id 样品框 孔位 unique">
+                <span class="table-role">孔位事实</span> <span class="relation-kind">多态逻辑键</span>
+                <h3>t_sample_frame_slot</h3>
+                <p><code>sample_id</code> 按 <code>item_type</code> 指向上方普通样品或质控样。</p>
+                <div class="field-list"><code>item_type + sample_id <small>UNIQUE</small></code><code>frame_id + hole_id <small>UNIQUE</small></code></div>
+              </article>
+              <article class="table-card searchable" data-search="t_sample_storage_record item_type item_code task_code active_flag 入库记录">
+                <span class="table-role">入库事实</span> <span class="relation-kind">多态业务键</span>
+                <h3>t_sample_storage_record</h3>
+                <p>没有 <code>sample_id</code>；按 <code>item_type + item_code</code> 定位上方对象。</p>
+                <div class="field-list"><code>item_type + item_code + active_flag <small>UNIQUE</small></code><code>task_code <small>可空</small></code></div>
+              </article>
+            </div>
+            <p class="lane-caption"><strong>两个多态键不同：</strong>样品框孔位使用 <code>item_type + sample_id</code>；入库记录使用 <code>item_type + item_code</code>。</p>
+          </div>
+        </div>
+
+        <div class="model-lane">
+          <div class="lane-side"><strong>任务与动作</strong><span>业务身份 → 执行目录</span></div>
+          <div class="lane-content">
+            <div class="table-row">
+              <article class="table-card core searchable" data-search="t_task task_code status analysis_category_id 任务">
+                <span class="table-role core">任务</span>
+                <h3>t_task</h3>
+                <p><code>task_code</code> 是跨调度表使用的业务身份。</p>
+                <div class="field-list"><code>id <small>PK</small></code><code>task_code <small>普通索引</small></code><code>status</code></div>
+              </article>
+              <div class="relation-note searchable" data-search="task_code task task_item 代码业务逻辑关联">
+                <span class="relation-kind">逻辑关联</span>
+                <code>task_code</code>
+              </div>
+              <article class="table-card core searchable" data-search="t_task_item task_code sample_id qc_sample_id parent_task_item_id protocol_sample_type item_type_code">
+                <span class="table-role core">任务清单</span>
+                <h3>t_task_item</h3>
+                <p>一条任务内的普通样品、质控样或平行样清单项。</p>
+                <div class="field-list"><code>task_code</code><code>sample_id / qc_sample_id <small>按来源二选一</small></code><code>parent_task_item_id <small>可空</small></code><code>protocol_sample_type <small>冻结前输入</small></code></div>
+              </article>
+              <div class="relation-note searchable" data-search="task_item_id t_task_item_schedule 动作 逻辑关联">
+                <span class="relation-kind">逻辑关联</span>
+                <code>task_item_id</code>
+              </div>
+              <article class="table-card core searchable" data-search="t_task_item_schedule action 动作 task_code task_item_id plan_snapshot_id replan_event_id action_type status lock">
+                <span class="table-role core">动作</span>
+                <h3>t_task_item_schedule</h3>
+                <p>阶段一蓝图落表后，阶段二真正领取和执行的动作目录。</p>
+                <div class="field-list"><code>task_item_id</code><code>plan_snapshot_id <small>可空</small></code><code>replan_event_id <small>可空</small></code><code>action_type + status</code></div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <div class="model-lane">
+          <div class="lane-side"><strong>计划沿革</strong><span>冻结 / 追加 / 重排</span></div>
+          <div class="lane-content">
+            <div class="table-row four">
+              <article class="table-card searchable" data-search="t_schedule_plan_snapshot task_code active_flag status 快照 active replaced invalid">
+                <span class="table-role">冻结快照</span>
+                <h3>t_schedule_plan_snapshot</h3>
+                <p>任务执行和后续重排读取的冻结历史输入。</p>
+                <div class="field-list"><code>task_code + active_flag <small>UNIQUE</small></code><code>status</code></div>
+              </article>
+              <div class="relation-note searchable" data-search="plan_snapshot_id 动作 快照 逻辑关联">
+                <span class="relation-kind">逻辑关联</span>
+                <code>plan_snapshot_id</code>
+              </div>
+              <article class="table-card searchable" data-search="t_schedule_replan_event task_code plan_snapshot_id status running_flag request_key 重排事件">
+                <span class="table-role">重排审计</span>
+                <h3>t_schedule_replan_event</h3>
+                <p>记录一次增量重排的状态、输入快照和结果数量。</p>
+                <div class="field-list"><code>task_code + running_flag <small>UNIQUE</small></code><code>plan_snapshot_id <small>可空</small></code><code>status</code></div>
+              </article>
+              <div class="relation-note searchable" data-search="replan_event_id 动作 重排 逻辑关联">
+                <span class="relation-kind">逻辑关联</span>
+                <code>replan_event_id</code>
+              </div>
+              <article class="table-card core searchable" data-search="t_task_item_schedule action 动作 plan_snapshot_id replan_event_id">
+                <span class="table-role core">动作落点</span>
+                <h3>t_task_item_schedule</h3>
+                <p>动作同时保留生成它的快照和重排事件标识。</p>
+                <div class="field-list"><code>plan_snapshot_id</code><code>replan_event_id</code></div>
+              </article>
+              <div class="relation-note optional searchable" data-search="append request task_code 流程相关 无直接外键">
+                <span class="relation-kind">流程相关</span>
+                <code>task_code，无直接事件 ID</code>
+              </div>
+              <article class="table-card warning searchable" data-search="t_schedule_append_request task_code sample_ids_json status new_task_code 追加请求">
+                <span class="table-role warn">追加请求</span>
+                <h3>t_schedule_append_request</h3>
+                <p>运行中新样品先进入异步请求边界，不直接修改动作表。</p>
+                <div class="field-list"><code>task_code</code><code>status</code><code>new_task_code <small>可空</small></code></div>
+              </article>
+            </div>
+          </div>
+        </div>
+
+        <div class="model-lane">
+          <div class="lane-side"><strong>命令与协议</strong><span>动作 → 物理下发</span></div>
+          <div class="lane-content">
+            <div class="table-row four">
+              <article class="table-card core searchable" data-search="t_task_item_schedule schedule_id 动作">
+                <span class="table-role core">动作</span>
+                <h3>t_task_item_schedule</h3>
+                <p>命令明细可以通过 <code>schedule_id</code> 指回动作。</p>
+                <div class="field-list"><code>id <small>被明细逻辑引用</small></code><code>lock_token / lock_until</code></div>
+              </article>
+              <div class="relation-note optional searchable" data-search="schedule_id optional 可空 关联动作">
+                <span class="relation-kind">逻辑关联 · 可空</span>
+                <code>schedule_id</code>
+              </div>
+              <article class="table-card searchable" data-search="t_schedule_action_command_item command_id schedule_id item_key result 命令明细">
+                <span class="table-role">命令明细</span>
+                <h3>t_schedule_action_command_item</h3>
+                <p>保存父命令内每个样品、杯子或动作的处理结果。</p>
+                <div class="field-list"><code>command_id <small>NOT NULL</small></code><code>schedule_id <small>可空</small></code><code>command_id + item_key <small>UNIQUE</small></code></div>
+              </article>
+              <div class="relation-note searchable" data-search="command_id 父命令 明细 逻辑关联">
+                <span class="relation-kind">逻辑关联</span>
+                <code>command_id</code>
+              </div>
+              <article class="table-card core searchable" data-search="t_schedule_action_command parent command 父命令 task_code command_token command_code status timeout_at timeout_recovery_next_at">
+                <span class="table-role core">父命令</span>
+                <h3>t_schedule_action_command</h3>
+                <p>一次物理下发命令的整体状态、token、路径摘要和超时恢复进度。</p>
+                <div class="field-list"><code>command_token <small>UNIQUE</small></code><code>task_code <small>可空</small></code><code>status</code><code>timeout_at</code><code>timeout_recovery_next_at</code></div>
+              </article>
+              <div class="relation-note optional searchable" data-search="protocol message command_id 可空 协议消息 多条">
+                <span class="relation-kind">逻辑关联 · 可空</span>
+                <code>command_id</code>
+              </div>
+              <article class="table-card searchable" data-search="t_instrument_protocol_message message_id command_id command_token direction status retry outcome_source registered_at retry_exhausted_event_id 协议流水">
+                <span class="table-role">协议流水</span>
+                <h3>t_instrument_protocol_message</h3>
+                <p>统一保存 INBOUND/OUTBOUND 协议事实、领取重试和出站对账；无法匹配业务命令时也可独立存在。</p>
+                <div class="field-list"><code>message_id <small>UNIQUE</small></code><code>command_id <small>可空</small></code><code>direction + status</code><code>outcome_source</code><code>registered_at</code><code>retry_exhausted_event_id <small>可空</small></code></div>
+              </article>
+            </div>
+            <p class="lane-caption"><strong>基数边界：</strong><code>schedule_id</code> 没有全局唯一约束，因此页面不把动作和命令明细画成严格一对一；后台命令还可以没有任务和动作归属。</p>
+          </div>
+        </div>
+      </div>
+      <div class="empty-message" id="empty-message">没有匹配的关系卡；可尝试“task_code”“schedule_id”“快照”或“报警”。</div>
+    </section>
+
+    <section id="command-detail-action">
+      <div class="section-head">
+        <div><h2>父命令、命令明细、动作</h2></div>
+        <p>这是 H02 的术语基准，也直接解释协议失败处理中的“关联动作”。</p>
+      </div>
+      <div class="focus-flow">
+        <article class="focus-card command">
+          <span class="focus-number">1</span>
+          <h3>父命令</h3>
+          <p>一次实际下发命令的汇总记录，管理命令 token、命令码、整体状态、仪器路径、业务超时和恢复扫描生命周期。</p>
+          <code>t_schedule_action_command</code>
+          <ul class="compact-list"><li>一个父命令可以包含多条命令明细。</li><li>后台命令允许 <code>task_code = NULL</code>。</li><li><code>timeout_at</code> 与 <code>timeout_recovery_next_at</code> 分别表达超时点和恢复扫描进度。</li></ul>
+        </article>
+        <div class="focus-arrow"><strong>⇢</strong><span><code>command_id</code><br>必填逻辑关联</span></div>
+        <article class="focus-card detail">
+          <span class="focus-number">2</span>
+          <h3>命令明细</h3>
+          <p>父命令内部按样品、杯子或动作拆分的结果事实，是父命令和动作之间的关联层。</p>
+          <code>t_schedule_action_command_item</code>
+          <ul class="compact-list"><li><code>command_id</code> 必填。</li><li><code>schedule_id</code> 可空。</li></ul>
+        </article>
+        <div class="focus-arrow"><strong>⇢</strong><span><code>schedule_id</code><br>可空逻辑关联</span></div>
+        <article class="focus-card action">
+          <span class="focus-number">3</span>
+          <h3>动作</h3>
+          <p>阶段一排产生成、阶段二 claim 和执行的动作行，例如分液、搬运、进样、分析和清洗。</p>
+          <code>t_task_item_schedule</code>
+          <ul class="compact-list"><li>包含动作状态、锁、预计时间和实际时间。</li><li>同一动作可以被历史命令事实保护。</li></ul>
+        </article>
+      </div>
+      <div class="answer-banner">
+        <span class="answer-icon">答</span>
+        <div><h3>“关联动作”指哪张表？</h3><p>指 <code>t_task_item_schedule</code>。代码先按父命令 ID 查询 <code>t_schedule_action_command_item</code>，取得非空 <code>schedule_id</code>，再释放、续租或把对应动作行标记失败。没有 <code>schedule_id</code> 的后台明细不会凭空关联任务动作。</p></div>
+      </div>
+    </section>
+
+    <section id="side-facts">
+      <div class="section-head">
+        <div><h2>计划沿革、结果与异常旁路</h2></div>
+        <p>这些事实与核心主链有稳定关联，但详细处理流程分别进入 H07-H10。</p>
+      </div>
+      <div class="side-grid">
+        <article class="side-card plan">
+          <h3>快照、追加与重排</h3>
+          <p>快照和重排事件有明确 ID 落到动作；追加请求通过任务编码和处理流程进入重排。</p>
+          <div class="mini-chain">
+            <div class="mini-node">t_schedule_plan_snapshot</div>
+            <div class="mini-node">plan_snapshot_id → t_task_item_schedule</div>
+            <div class="mini-node">t_schedule_replan_event</div>
+            <div class="mini-node warn">t_schedule_append_request · 无 replan_event_id</div>
+          </div>
+        </article>
+        <article class="side-card result">
+          <h3>动作结果事实</h3>
+          <p>结果表引用产生结果的动作，并可保留来源命令或协议消息用于追溯。</p>
+          <div class="mini-chain">
+            <div class="mini-node result">dispense_schedule_id → t_dispense_sub_sample_result</div>
+            <div class="mini-node result">analyze_schedule_id → t_analysis_result</div>
+            <div class="mini-node result">source_command_id / source_protocol_message_id · 可空</div>
+          </div>
+        </article>
+        <article class="side-card runtime">
+          <h3>runtime、报警与异常</h3>
+          <p>报警是源事实，runtime 事件是派生影响；精确动作范围通过 target 表维护。</p>
+          <div class="mini-chain">
+            <div class="mini-node runtime">t_instrument_alarm_event</div>
+            <div class="mini-node runtime">alarm_event_id → t_runtime_exception_event</div>
+            <div class="mini-node runtime">idempotency_key · 可空 UNIQUE</div>
+            <div class="mini-node runtime">event_id → t_runtime_exception_event_target</div>
+            <div class="mini-node runtime">target_type=SCHEDULE + target_id → 动作</div>
+          </div>
+        </article>
+      </div>
+      <div class="side-grid" style="margin-top:14px">
+        <article class="side-card runtime">
+          <h3>任务级 blocker</h3>
+          <p><code>t_task_exception</code> 通过 <code>task_code</code> 记录任务检查项和阻断状态，不与 runtime 事件表合并。</p>
+        </article>
+        <article class="side-card plan">
+          <h3>仪器 latest</h3>
+          <p><code>t_instrument_runtime_status</code> 以仪器和协议维度保存最新运行事实，不直接归属某个任务。</p>
+        </article>
+        <article class="side-card result">
+          <h3>协议 Inbox / Outbox</h3>
+          <p><code>t_instrument_protocol_message</code> 的状态表示平台登记、投递或消费处理结果，不等同于设备业务动作成功；重试耗尽可用 <code>retry_exhausted_event_id</code> 逻辑关联运行时异常。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="states">
+      <div class="section-head">
+        <div><h2>关键字段与约束矩阵</h2></div>
+        <p>“字段存在”不等于“数据库强制引用完整性”；下表把业务含义、可空性和实际约束分开。</p>
+      </div>
+      <div class="constraint-wrap">
+        <table class="constraint-table">
+          <thead><tr><th>关联键</th><th>主要关系</th><th>可空性</th><th>当前数据库约束</th><th>正确阅读方式</th></tr></thead>
+          <tbody>
+            <tr><td><code>task_code</code></td><td>任务 ↔ 任务项/快照/动作/追加/重排/异常</td><td><span class="constraint-badge optional">部分表可空</span></td><td><span class="constraint-badge gap">t_task 仅普通索引</span></td><td>代码按业务唯一任务使用；数据库没有唯一键兜底。</td></tr>
+            <tr><td><code>sample_id / qc_sample_id</code></td><td>任务项 ↔ 普通样品或质控样</td><td><span class="constraint-badge optional">按来源二选一</span></td><td><span class="constraint-badge">无物理外键</span></td><td>由 <code>item_source</code> 和代码维护目标类型。</td></tr>
+            <tr><td><code>item_type + sample_id</code></td><td>样品框孔位 ↔ 普通样品或质控样</td><td><span class="constraint-badge">NOT NULL</span></td><td><span class="constraint-badge unique">组合唯一</span></td><td><code>sample_id</code> 是多态对象 ID，不是固定指向 <code>t_sample</code>。</td></tr>
+            <tr><td><code>item_type + item_code</code></td><td>入库记录 ↔ 普通样品或质控样</td><td><span class="constraint-badge">NOT NULL</span></td><td><span class="constraint-badge unique">含 active_flag 组合唯一</span></td><td>使用业务编码关联，与样品框的多态键不同。</td></tr>
+            <tr><td><code>task_item_id</code></td><td>动作 ↔ 任务项</td><td><span class="constraint-badge">NOT NULL</span></td><td><span class="constraint-badge">无物理外键</span></td><td>动作所属任务项，由排产落表逻辑保证。</td></tr>
+            <tr><td><code>plan_snapshot_id</code></td><td>动作/重排事件 ↔ 冻结快照</td><td><span class="constraint-badge optional">可空</span></td><td><span class="constraint-badge">普通索引或字段</span></td><td>表示动作和重排采用的历史输入，不代表级联关系。</td></tr>
+            <tr><td><code>replan_event_id</code></td><td>动作 ↔ 重排事件</td><td><span class="constraint-badge optional">可空</span></td><td><span class="constraint-badge">普通索引</span></td><td>首次蓝图动作可为空；重排生成动作记录来源事件。</td></tr>
+            <tr><td><code>command_id</code></td><td>命令明细/协议消息 ↔ 父命令</td><td><span class="constraint-badge optional">明细必填；消息可空</span></td><td><span class="constraint-badge">无物理外键</span></td><td>协议消息无法匹配命令时仍可保留审计事实。</td></tr>
+            <tr><td><code>message_id</code></td><td>INBOUND/OUTBOUND 协议流水身份</td><td><span class="constraint-badge">NOT NULL</span></td><td><span class="constraint-badge unique">协议流水全局唯一</span></td><td>协议流水用于幂等和对账；runtime 事件中的同名字段只是可重复的逻辑追踪值。</td></tr>
+            <tr><td><code>retry_exhausted_event_id</code></td><td>协议重试耗尽 ↔ runtime 异常事件</td><td><span class="constraint-badge optional">可空</span></td><td><span class="constraint-badge">无物理外键</span></td><td>补偿链建立逻辑关联并维护领取/重试字段，不表示协议状态就是业务失败状态。</td></tr>
+            <tr><td><code>idempotency_key</code></td><td>runtime 异常事件稳定业务身份</td><td><span class="constraint-badge optional">可空</span></td><td><span class="constraint-badge unique">非空值唯一</span></td><td>用于异常事件幂等；<code>message_id</code> 和 <code>command_token</code> 仍是普通追踪索引。</td></tr>
+            <tr><td><code>schedule_id</code></td><td>命令明细 ↔ 动作</td><td><span class="constraint-badge optional">可空</span></td><td><span class="constraint-badge gap">无全局唯一约束</span></td><td>后台命令可无动作；不能把明细和动作画成严格一对一。</td></tr>
+            <tr><td><code>event_id + target_id</code></td><td>runtime 事件 ↔ 目标动作</td><td><span class="constraint-badge">target 表必填</span></td><td><span class="constraint-badge unique">事件/类型/目标组合唯一</span></td><td><code>target_type=SCHEDULE</code> 时，<code>target_id</code> 逻辑指向动作 ID。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-head" style="margin-top:24px">
+        <div><h2 style="font-size:25px">2001 协议样品类型的所有权路径</h2></div>
+        <p>当前代码保留冻结前输入，但执行时只使用冻结快照值。</p>
+      </div>
+      <div class="ownership-path">
+        <article class="ownership-card">
+          <span class="key-badge table-role">冻结前输入</span>
+          <h3>任务清单</h3>
+          <p>构建普通样品或质控样任务项时确定协议样品类型。</p>
+          <strong>t_task_item.protocol_sample_type</strong>
+        </article>
+        <article class="ownership-card">
+          <span class="key-badge table-role">执行期权威</span>
+          <h3>冻结计划单元</h3>
+          <p><code>SchedulePlanSnapshotBuilder#freezeUnits</code> 要求值非空并写入快照。</p>
+          <strong>FrozenScheduleUnit.protocolSampleType</strong>
+        </article>
+        <article class="ownership-card">
+          <span class="key-badge table-role core">2001 下发</span>
+          <h3>协议 payload</h3>
+          <p><code>toAnalyzeSampleInfo</code> 从冻结单元读取，不回读当前配置。</p>
+          <strong>sampleType</strong>
+        </article>
+      </div>
+    </section>
+
+    <section id="design-rules">
+      <div class="section-head">
+        <div><h2>权威设计规则</h2></div>
+        <p>08 只裁决横切字段含义和所有权，不替代 Entity、DDL 或完整数据模型。</p>
+      </div>
+      <div class="rule-grid">
+        <article class="rule-card design"><span class="rule-no">1</span><h3>样品框对象类型必须显式</h3><p><code>t_sample_frame_slot.item_type</code> 区分普通样品与质控样；不能只凭一个多态 ID 猜对象类型。</p></article>
+        <article class="rule-card design"><span class="rule-no">2</span><h3>平行样保留父任务项</h3><p><code>parent_item_code</code> 先表达业务父项，持久化后回填 <code>parent_task_item_id</code>；主样和质控项为空。</p></article>
+        <article class="rule-card design"><span class="rule-no">3</span><h3>动作类型归动作表</h3><p><code>t_task_item_schedule.action_type</code> 表达排产和执行动作；完整动作目录仍以 07 为权威。</p></article>
+        <article class="rule-card design"><span class="rule-no">4</span><h3>业务类型与协议类型分开</h3><p><code>item_type_code</code> 表达任务清单业务类型；<code>protocol_sample_type</code> 冻结后服务 2001 下发。</p></article>
+        <article class="rule-card current"><span class="rule-no">5</span><h3>配置类型跨表语义一致</h3><p><code>config_type</code> 在质控配置、任务快照和任务异常之间保持同一业务含义。</p></article>
+        <article class="rule-card warning"><span class="rule-no">6</span><h3>08 不是外键规范</h3><p>是否建立物理外键、级联和完整唯一约束不由 08 裁决；H02 必须如实展示当前 DDL。</p></article>
+      </div>
+    </section>
+
+    <section id="deviations">
+      <div class="section-head">
+        <div><h2>当前实现与设计规则</h2></div>
+        <p>区分已确认的 spec 冲突、实现约束缺口和单纯的当前 schema 事实。</p>
+      </div>
+      <div class="deviation-grid">
+        <article class="deviation-card gap">
+          <h3>实现约束缺口 · task_code</h3>
+          <p>代码把 <code>task_code</code> 当作单任务业务身份，例如按编码查询时使用 <code>LIMIT 1</code>；但当前 <code>t_task.task_code</code> 只有普通索引，数据库不能阻止重复编码。这是代码假设与 DDL 约束不对称，不在本次制图任务中修改。</p>
+        </article>
+        <article class="deviation-card safe">
+          <h3>本轮未发现 08 字段所有权冲突</h3>
+          <p><code>protocol_sample_type</code> 的当前链路符合“冻结后作为执行期权威值”的规则。任务项字段是冻结输入，不能据此误判为执行期回读当前配置。</p>
+        </article>
+      </div>
+      <div class="deviation-card" style="margin-top:14px">
+        <h3>Schema 事实 · 没有物理外键</h3>
+        <p>当前 <code>tables.sql</code> 未定义 <code>FOREIGN KEY</code>。这本身不是 08 明文冲突，但意味着跨表引用完整性、删除边界和历史事实保护主要依赖应用代码、索引与事务逻辑。</p>
+      </div>
+      <div class="deviation-card safe" style="margin-top:14px">
+        <h3>Schema 事实 · 协议流水统一承载双向处理</h3>
+        <p><code>t_instrument_protocol_message</code> 现同时承载 OUTBOUND 登记/对账和 INBOUND claim/重试；<code>outcome_source</code>、<code>registered_at</code> 与重试耗尽补偿字段属于平台处理账本，不扩张为命令或动作业务状态。</p>
+      </div>
+    </section>
+
+    <section id="sources">
+      <div class="section-head">
+        <div><h2>取证入口</h2></div>
+        <p>页面表达 commit <code>da791cd3300a6be726036a9dbd832f52909288a2</code> 的当前实现；Codegraph 索引已完成，共 1360 个文件。</p>
+      </div>
+      <div class="source-grid">
+        <article class="source-card">
+          <h3>SQL 与 Entity</h3>
+          <ul>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/resources/sql/tables.sql"><code>tables.sql</code></a>：表、主键、唯一索引、可空性和无物理外键事实。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/Task.java"><code>Task</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/TaskItem.java"><code>TaskItem</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/TaskItemSchedule.java"><code>TaskItemSchedule</code></a>。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/SchedulePlanSnapshot.java"><code>SchedulePlanSnapshot</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/ScheduleReplanEvent.java"><code>ScheduleReplanEvent</code></a>。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/ScheduleActionCommand.java"><code>ScheduleActionCommand</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/ScheduleActionCommandItem.java"><code>ScheduleActionCommandItem</code></a>。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/InstrumentProtocolMessage.java"><code>InstrumentProtocolMessage</code></a>：双向协议流水、出站对账和入站重试字段。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/RuntimeExceptionEvent.java"><code>RuntimeExceptionEvent</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/entity/RuntimeExceptionEventTarget.java"><code>RuntimeExceptionEventTarget</code></a>。</li>
+          </ul>
+        </article>
+        <article class="source-card">
+          <h3>关键代码与权威文档</h3>
+          <ul>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/TaskServiceImpl.java"><code>TaskServiceImpl#getDetailByTaskCode</code></a>：当前按任务编码取单条的代码假设。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/snapshot/SchedulePlanSnapshotBuilder.java"><code>SchedulePlanSnapshotBuilder#freezeUnits</code></a>：冻结协议样品类型。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/service/impl/ScheduleActionClaimServiceImpl.java"><code>ScheduleActionClaimServiceImpl#toAnalyzeSampleInfo</code></a>：2001 读取冻结值。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/mapper/TaskItemScheduleMapper.java"><code>TaskItemScheduleMapper</code></a>：按命令查关联动作、释放锁和标记动作失败。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/protocol/message/InboundProtocolMessageStateServiceImpl.java"><code>InboundProtocolMessageStateServiceImpl</code></a>、<a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/lab-base-service/src/main/java/com/py/lab/base/schedule/command/result/ScheduleCommandSendResultHandler.java"><code>ScheduleCommandSendResultHandler</code></a>：INBOUND claim/重试与 OUTBOUND 终态推进。</li>
+            <li><a href="https://github.com/shenyiheyi/lab-service-mirror/blob/dev/docs/superpowers/specs/simulation-schedule-08-data-model-field-ownership-design.md"><code>simulation-schedule-08-data-model-field-ownership-design.md</code></a>：横切字段语义与所有权。</li>
+            <li><a href="schedule-00-overview.html"><code>schedule-00-overview.html</code></a>：返回调度架构总览。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <footer>H02 · 调度数据模型关系 · 当前代码与 SQL 快照，不替代 08 字段所有权权威 spec</footer>
+  </main>
+
+  <script>
+    const searchInput = document.getElementById('relation-search');
+    const searchables = Array.from(document.querySelectorAll('.searchable'));
+    const resultLabel = document.getElementById('search-result');
+    const emptyMessage = document.getElementById('empty-message');
+
+    function normalize(value) {
+      return (value || '').trim().toLocaleLowerCase('zh-CN');
+    }
+
+    function filterRelations() {
+      const query = normalize(searchInput.value);
+      let visible = 0;
+      searchables.forEach((item) => {
+        const matched = !query || normalize(item.dataset.search).includes(query) || normalize(item.textContent).includes(query);
+        item.hidden = !matched;
+        if (matched) visible += 1;
+      });
+      resultLabel.textContent = query ? `匹配 ${visible} 张关系卡` : '显示全部关系卡';
+      emptyMessage.style.display = visible === 0 ? 'block' : 'none';
+    }
+
+    searchInput.addEventListener('input', filterRelations);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === '/' && document.activeElement !== searchInput) {
+        event.preventDefault();
+        searchInput.focus();
+      }
+      if (event.key === 'Escape' && document.activeElement === searchInput) {
+        searchInput.value = '';
+        filterRelations();
+        searchInput.blur();
+      }
+    });
+  </script>
+</body>
+</html>
